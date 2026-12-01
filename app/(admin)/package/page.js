@@ -139,7 +139,7 @@ function page() {
                 <div className="position-relative overflow-hidden rounded-top-3" style={{ borderBottom: "1px solid #80808024" }}>
                   <img src={pkg?.path ? process.env.NEXT_PUBLIC_SERVER_URL + pkg?.path : process.env.NEXT_PUBLIC_PUBLIC_URL + '/images/noimage.jpg'} className="card-img-top package-img" alt={pkg?.title} />
 
-                  <div className="position-absolute top-0 start-0 m-3 d-flex align-items-center">
+                  <div className="position-absolute top-0 start-0 m-3 d-flex align-items-center gap-2">
                     {pkg.status == 1 ?
                       <div className="badge text-bg-success">
                         <span>Published</span>
@@ -149,6 +149,9 @@ function page() {
                         <span>Draft</span>
                       </div>
                     }
+                    <div className="badge bg-dark bg-opacity-75 text-white">
+                      <span>Order #{pkg.sort_order ?? 1}</span>
+                    </div>
                   </div>
                   <span className="position-absolute top-0 end-0 m-3 badge bg-warning text-dark fw-bold px-3 py-2 rounded-pill d-flex align-items-center gap-1 shadow-sm">
                     {pkg?.discount_type === 'flat' ? `₹ ${pkg?.discount}` : `${pkg?.discount}%`} Discount

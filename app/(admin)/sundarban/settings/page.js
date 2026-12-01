@@ -11,10 +11,84 @@ import { axiosGet, axiosPost } from '@/libs/axiosHelper';
 import { showMessage } from '@/libs/commonHelper';
 import LoadingComponent from '@/components/common/LoadingComponent';
 
+const DEFAULT_SEO_PRICE_RANGES = {
+    // Core Schema & Starting Prices
+    n2d3_standard_min: 2800,
+    schema_high_price: 12500,
+
+    // Kolkata Group Packages (Per Person)
+    day_1_kolkata_min: 1800,
+    day_1_kolkata_max: 2200,
+    n1d2_standard_min: 2500,
+    n1d2_standard_max: 3200,
+    n1d2_budget_max: 3000,
+    n1d2_overall_max: 4200,
+    n1d2_deluxe_min: 3500,
+    n1d2_deluxe_max: 4500,
+    n2d3_budget_max: 3400,
+    n2d3_eco_max: 3500,
+    n2d3_standard_max: 4200,
+    n2d3_group_max: 4500,
+    n2d3_deluxe_min: 4500,
+    n2d3_deluxe_max: 6800,
+    n3d4_standard_min: 5500,
+    n3d4_standard_max: 6800,
+    n3d4_deluxe_min: 7500,
+    n3d4_deluxe_max: 9800,
+
+    // Canning & Godkhali Boarding Packages (Per Person)
+    godkhali_1d_min: 1200,
+    godkhali_1d_max: 1500,
+    canning_1n2d_min: 2200,
+    canning_1n2d_max: 2600,
+    canning_2n3d_min: 2200,
+    canning_2n3d_max: 3200,
+    godkhali_1n2d_std_min: 2000,
+    godkhali_1n2d_std_max: 2600,
+    godkhali_1n2d_dlx_min: 3000,
+    godkhali_1n2d_dlx_max: 3800,
+    godkhali_2n3d_std_min: 2500,
+    godkhali_2n3d_std_max: 3400,
+    godkhali_2n3d_dlx_min: 3800,
+    godkhali_2n3d_dlx_max: 5500,
+
+    // Private & Luxury Charters
+    private_2p_min: 16500,
+    private_2p_max: 22000,
+    private_4p_min: 22000,
+    private_4p_max: 28000,
+    private_6p_min: 30000,
+    private_6p_max: 38000,
+    private_family_2d_min: 18000,
+    private_family_2d_max: 30000,
+    private_2n3d_min: 18000,
+    private_2n3d_max: 32000,
+    luxury_exec_min: 18500,
+    luxury_exec_max: 24000,
+    luxury_royal_min: 28000,
+    luxury_royal_max: 36000,
+    luxury_vip_min: 45000,
+
+    // Traveler Profile Cost Matrix (/sundarban-tour-cost)
+    cost_solo_std_min: 3200,
+    cost_solo_std_max: 3800,
+    cost_solo_dlx_min: 4500,
+    cost_solo_dlx_max: 5500,
+    cost_couple_std: 5670,
+    cost_couple_dlx_min: 8000,
+    cost_couple_dlx_max: 9500,
+    cost_family_std_min: 18000,
+    cost_family_std_max: 22000,
+    cost_family_dlx_min: 24000,
+    cost_family_dlx_max: 30000,
+    cost_group10_dlx: 4200
+};
+
 export default function SundarbanSettingsPage() {
     const [activeTab, setActiveTab] = useState('general');
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
+    const [seoPrices, setSeoPrices] = useState({ ...DEFAULT_SEO_PRICE_RANGES });
     const [settings, setSettings] = useState({
         site_title: '',
         tagline: '',
@@ -34,6 +108,7 @@ export default function SundarbanSettingsPage() {
         instagram_url: '',
         youtube_url: '',
         tripadvisor_url: '',
+        google_business_profile_url: '',
         meta_title: '',
         meta_description: '',
         meta_keywords: '',
@@ -50,6 +125,16 @@ export default function SundarbanSettingsPage() {
         axiosGet(getSundarbanSettingsUrl, token).then((data) => {
             if (data?.status && data?.settings) {
                 setSettings((prev) => ({ ...prev, ...data.settings }));
+                if (data.settings.seo_price_ranges) {
+                    try {
+                        const parsed = typeof data.settings.seo_price_ranges === 'string'
+                            ? JSON.parse(data.settings.seo_price_ranges)
+                            : data.settings.seo_price_ranges;
+                        if (parsed && typeof parsed === 'object') {
+                            setSeoPrices({ ...DEFAULT_SEO_PRICE_RANGES, ...parsed });
+                        }
+                    } catch (e) {}
+                }
             }
         }).catch((err) => {
             showMessage(err?.message || "Failed to load settings");
@@ -63,12 +148,33 @@ export default function SundarbanSettingsPage() {
         setSettings((prev) => ({ ...prev, [name]: value }));
     };
 
+    const handleSeoPriceChange = (key, value) => {
+        const cleaned = value === '' ? '' : Math.max(0, parseInt(value, 10) || 0);
+        setSeoPrices((prev) => ({ ...prev, [key]: cleaned }));
+    };
+
+    const handleResetSeoPrices = () => {
+        setSeoPrices({ ...DEFAULT_SEO_PRICE_RANGES });
+        showMessage("Default SEO price ranges restored. Click Save Website Settings to apply.", "info");
+    };
+
     const handleSubmit = async (e) => {
         e.preventDefault();
         setSaving(true);
         try {
-            const res = await axiosPost(updateSundarbanSettingsUrl, settings, token);
+            const normalizedSeoPrices = {};
+            Object.keys(DEFAULT_SEO_PRICE_RANGES).forEach((k) => {
+                const raw = seoPrices[k];
+                const num = parseInt(raw, 10);
+                normalizedSeoPrices[k] = Number.isFinite(num) && num > 0 ? num : DEFAULT_SEO_PRICE_RANGES[k];
+            });
+            const payload = {
+                ...settings,
+                seo_price_ranges: JSON.stringify(normalizedSeoPrices)
+            };
+            const res = await axiosPost(updateSundarbanSettingsUrl, payload, token);
             if (res && res.status) {
+                setSeoPrices(normalizedSeoPrices);
                 showMessage("Sundarban DeltaSafari website settings saved successfully!", "success");
             } else {
                 showMessage(res?.msg || "Failed to update settings", "error");
@@ -128,6 +234,11 @@ export default function SundarbanSettingsPage() {
                                 <li className="nav-item">
                                     <button type="button" className={tabClass('seo')} onClick={() => setActiveTab('seo')}>
                                         <i className="ri ri-search-line me-1"></i> SEO &amp; Meta Tags
+                                    </button>
+                                </li>
+                                <li className="nav-item">
+                                    <button type="button" className={tabClass('seo_prices')} onClick={() => setActiveTab('seo_prices')}>
+                                        <i className="ri ri-price-tag-3-line me-1 text-success"></i> SEO Price Ranges
                                     </button>
                                 </li>
                                 <li className="nav-item">
@@ -232,15 +343,16 @@ export default function SundarbanSettingsPage() {
                                     </div>
 
                                     <div className="col-md-6">
-                                        <label className="form-label fw-semibold text-secondary">Physical Office &amp; Booking Hub Address</label>
+                                        <label className="form-label fw-semibold text-secondary">Office Address</label>
                                         <textarea 
                                             name="address" 
                                             value={settings.address || ''} 
                                             onChange={handleInputChange} 
                                             rows={2} 
                                             className="form-control" 
-                                            placeholder="Godkhali Ferry Ghat & Kolkata Office: Delta Safari, Salt Lake Sector V, Kolkata" 
+                                            placeholder="Enter office address (leave blank to hide on website)" 
                                         />
+                                        <small className="text-muted">Leave blank to hide address information on the website.</small>
                                     </div>
                                 </div>
                             )}
@@ -404,6 +516,23 @@ export default function SundarbanSettingsPage() {
                                             placeholder="https://tripadvisor.com" 
                                         />
                                     </div>
+
+                                    <div className="col-12">
+                                        <label className="form-label fw-semibold text-secondary">
+                                            <i className="ri ri-google-fill text-danger me-1"></i> Google Business Profile / Reviews URL
+                                        </label>
+                                        <input 
+                                            type="url" 
+                                            name="google_business_profile_url" 
+                                            value={settings.google_business_profile_url || ''} 
+                                            onChange={handleInputChange} 
+                                            className="form-control" 
+                                            placeholder="https://g.page/r/YOUR_GOOGLE_BUSINESS_PROFILE_ID/review" 
+                                        />
+                                        <small className="text-muted d-block mt-1">
+                                            Direct link to your official Google Business Profile / Google Reviews page (used for the &ldquo;View Google Reviews&rdquo; button and review cards).
+                                        </small>
+                                    </div>
                                 </div>
                             )}
 
@@ -449,6 +578,236 @@ export default function SundarbanSettingsPage() {
                                             className="form-control" 
                                             placeholder="sundarban tour, sundarban delta safari, sundarban package, sundarban boat safari, royal bengal tiger safari" 
                                         />
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* TAB 5B: SEO Price Ranges */}
+                            {activeTab === 'seo_prices' && (
+                                <div className="row g-4">
+                                    <div className="col-12 d-flex flex-wrap justify-content-between align-items-center border-bottom pb-3 gap-2">
+                                        <div>
+                                            <h6 className="fw-bold text-success mb-1">
+                                                <i className="ri ri-price-tag-3-line me-1"></i> Dynamic SEO Page Price Ranges (₹ INR)
+                                            </h6>
+                                            <p className="text-muted small mb-0">
+                                                Update any price range once here and it automatically updates across all Sundarban SEO landing pages, pricing tables, FAQs, and Google JSON-LD Schema without changing page content.
+                                            </p>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={handleResetSeoPrices}
+                                            className="btn btn-sm btn-outline-secondary rounded-pill px-3"
+                                        >
+                                            <i className="ri ri-refresh-line me-1"></i> Reset Defaults
+                                        </button>
+                                    </div>
+
+                                    {/* Section 1: Core Starting & Schema Prices */}
+                                    <div className="col-12">
+                                        <div className="card border rounded-3 p-3 bg-light">
+                                            <h6 className="fw-bold text-dark mb-1">1. Primary Starting Price &amp; Schema Range</h6>
+                                            <small className="text-muted d-block mb-3">
+                                                Used in Google Schema (<code>lowPrice</code>/<code>highPrice</code>) on all 24 SEO pages, plus <code>/sundarban-2-nights-3-days-tour</code>, <code>/sundarban-budget-tour</code>, <code>/sundarban-tour-price</code>, <code>/sundarban-tour-from-canning</code>, and <code>/sundarban-tour-cost</code>.
+                                            </small>
+                                            <div className="row g-3">
+                                                <div className="col-md-6">
+                                                    <label className="form-label fw-semibold small text-secondary">Lowest Starting Price (2N/3D Standard Min)</label>
+                                                    <div className="input-group">
+                                                        <span className="input-group-text">₹</span>
+                                                        <input type="number" min="0" className="form-control" value={seoPrices.n2d3_standard_min} onChange={(e) => handleSeoPriceChange('n2d3_standard_min', e.target.value)} />
+                                                    </div>
+                                                </div>
+                                                <div className="col-md-6">
+                                                    <label className="form-label fw-semibold small text-secondary">Schema Highest Price (<code>highPrice</code>)</label>
+                                                    <div className="input-group">
+                                                        <span className="input-group-text">₹</span>
+                                                        <input type="number" min="0" className="form-control" value={seoPrices.schema_high_price} onChange={(e) => handleSeoPriceChange('schema_high_price', e.target.value)} />
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {/* Section 2: Kolkata Departure Packages */}
+                                    <div className="col-12">
+                                        <div className="card border rounded-3 p-3">
+                                            <h6 className="fw-bold text-dark mb-1">2. Kolkata Group Packages (Per Person)</h6>
+                                            <small className="text-muted d-block mb-3">
+                                                Shown on <code>/sundarban-tour-price</code>, <code>/sundarban-1-night-2-days-tour</code>, <code>/sundarban-2-nights-3-days-tour</code>, <code>/sundarban-budget-tour</code>, and <code>/sundarban-tour-from-canning</code>.
+                                            </small>
+                                            <div className="row g-3">
+                                                {[
+                                                    { label: '1 Day Express Tour', minKey: 'day_1_kolkata_min', maxKey: 'day_1_kolkata_max' },
+                                                    { label: '1N/2D Standard (Tour Price Table)', minKey: 'n1d2_standard_min', maxKey: 'n1d2_standard_max' },
+                                                    { label: '1N/2D Deluxe AC', minKey: 'n1d2_deluxe_min', maxKey: 'n1d2_deluxe_max' },
+                                                    { label: '1N/2D Budget Max & Overview Max', minKey: 'n1d2_budget_max', maxKey: 'n1d2_overall_max', minLabel: 'Budget Max', maxLabel: '1N/2D Page Max' },
+                                                    { label: '2N/3D Standard (Tour Price & Canning)', minKey: 'n2d3_standard_min', maxKey: 'n2d3_standard_max' },
+                                                    { label: '2N/3D Budget Max & Eco-Resort Max', minKey: 'n2d3_budget_max', maxKey: 'n2d3_eco_max', minLabel: 'Budget/FAQ Max', maxLabel: 'Eco-Resort Max' },
+                                                    { label: '2N/3D Shared Group Max (Tour Price)', minKey: 'n2d3_standard_min', maxKey: 'n2d3_group_max' },
+                                                    { label: '2N/3D Deluxe AC Cottage', minKey: 'n2d3_deluxe_min', maxKey: 'n2d3_deluxe_max' },
+                                                    { label: '3N/4D Standard Wildlife Tour', minKey: 'n3d4_standard_min', maxKey: 'n3d4_standard_max' },
+                                                    { label: '3N/4D Deluxe AC Wildlife Tour', minKey: 'n3d4_deluxe_min', maxKey: 'n3d4_deluxe_max' }
+                                                ].map((row, idx) => (
+                                                    <div className="col-md-6" key={idx}>
+                                                        <label className="form-label fw-semibold small text-secondary mb-1">{row.label}</label>
+                                                        <div className="row g-2">
+                                                            <div className="col-6">
+                                                                <div className="input-group input-group-sm">
+                                                                    <span className="input-group-text">{row.minLabel || 'Min'} ₹</span>
+                                                                    <input type="number" min="0" className="form-control" value={seoPrices[row.minKey]} onChange={(e) => handleSeoPriceChange(row.minKey, e.target.value)} />
+                                                                </div>
+                                                            </div>
+                                                            <div className="col-6">
+                                                                <div className="input-group input-group-sm">
+                                                                    <span className="input-group-text">{row.maxLabel || 'Max'} ₹</span>
+                                                                    <input type="number" min="0" className="form-control" value={seoPrices[row.maxKey]} onChange={(e) => handleSeoPriceChange(row.maxKey, e.target.value)} />
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {/* Section 3: Canning & Godkhali Boarding */}
+                                    <div className="col-12">
+                                        <div className="card border rounded-3 p-3">
+                                            <h6 className="fw-bold text-dark mb-1">3. Canning &amp; Godkhali Boarding Packages (Per Person)</h6>
+                                            <small className="text-muted d-block mb-3">
+                                                Shown on <code>/sundarban-budget-tour</code>, <code>/sundarban-tour-from-canning</code>, and <code>/sundarban-tour-from-godkhali</code>.
+                                            </small>
+                                            <div className="row g-3">
+                                                {[
+                                                    { label: 'Godkhali Direct 1 Day Safari', minKey: 'godkhali_1d_min', maxKey: 'godkhali_1d_max' },
+                                                    { label: 'Canning 1N/2D Backpacker', minKey: 'canning_1n2d_min', maxKey: 'canning_1n2d_max' },
+                                                    { label: 'Canning 2N/3D Package', minKey: 'canning_2n3d_min', maxKey: 'canning_2n3d_max' },
+                                                    { label: 'Godkhali 1N/2D Standard', minKey: 'godkhali_1n2d_std_min', maxKey: 'godkhali_1n2d_std_max' },
+                                                    { label: 'Godkhali 1N/2D Deluxe AC', minKey: 'godkhali_1n2d_dlx_min', maxKey: 'godkhali_1n2d_dlx_max' },
+                                                    { label: 'Godkhali 2N/3D Standard', minKey: 'godkhali_2n3d_std_min', maxKey: 'godkhali_2n3d_std_max' },
+                                                    { label: 'Godkhali 2N/3D Deluxe AC', minKey: 'godkhali_2n3d_dlx_min', maxKey: 'godkhali_2n3d_dlx_max' }
+                                                ].map((row, idx) => (
+                                                    <div className="col-md-6" key={idx}>
+                                                        <label className="form-label fw-semibold small text-secondary mb-1">{row.label}</label>
+                                                        <div className="row g-2">
+                                                            <div className="col-6">
+                                                                <div className="input-group input-group-sm">
+                                                                    <span className="input-group-text">Min ₹</span>
+                                                                    <input type="number" min="0" className="form-control" value={seoPrices[row.minKey]} onChange={(e) => handleSeoPriceChange(row.minKey, e.target.value)} />
+                                                                </div>
+                                                            </div>
+                                                            <div className="col-6">
+                                                                <div className="input-group input-group-sm">
+                                                                    <span className="input-group-text">Max ₹</span>
+                                                                    <input type="number" min="0" className="form-control" value={seoPrices[row.maxKey]} onChange={(e) => handleSeoPriceChange(row.maxKey, e.target.value)} />
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {/* Section 4: Private & Luxury Charters */}
+                                    <div className="col-12">
+                                        <div className="card border rounded-3 p-3">
+                                            <h6 className="fw-bold text-dark mb-1">4. Private &amp; Luxury Charter Packages (Total)</h6>
+                                            <small className="text-muted d-block mb-3">
+                                                Shown on <code>/sundarban-private-tour</code>, <code>/sundarban-luxury-tour</code>, and <code>/sundarban-tour-price</code>.
+                                            </small>
+                                            <div className="row g-3">
+                                                {[
+                                                    { label: 'Private Tour — 2 Persons (Couple)', minKey: 'private_2p_min', maxKey: 'private_2p_max' },
+                                                    { label: 'Private Tour — 4 Persons (Family)', minKey: 'private_4p_min', maxKey: 'private_4p_max' },
+                                                    { label: 'Private Tour — 6 to 8 Persons', minKey: 'private_6p_min', maxKey: 'private_6p_max' },
+                                                    { label: 'Private 2-Day Family (FAQ 4–6 Pax)', minKey: 'private_family_2d_min', maxKey: 'private_family_2d_max' },
+                                                    { label: 'Private 2N/3D Charter (4–6 Pax)', minKey: 'private_2n3d_min', maxKey: 'private_2n3d_max' },
+                                                    { label: 'Luxury — Executive Eco-Luxury (Couple)', minKey: 'luxury_exec_min', maxKey: 'luxury_exec_max' },
+                                                    { label: 'Luxury — Royal Mangrove Charter (Couple)', minKey: 'luxury_royal_min', maxKey: 'luxury_royal_max' }
+                                                ].map((row, idx) => (
+                                                    <div className="col-md-6" key={idx}>
+                                                        <label className="form-label fw-semibold small text-secondary mb-1">{row.label}</label>
+                                                        <div className="row g-2">
+                                                            <div className="col-6">
+                                                                <div className="input-group input-group-sm">
+                                                                    <span className="input-group-text">Min ₹</span>
+                                                                    <input type="number" min="0" className="form-control" value={seoPrices[row.minKey]} onChange={(e) => handleSeoPriceChange(row.minKey, e.target.value)} />
+                                                                </div>
+                                                            </div>
+                                                            <div className="col-6">
+                                                                <div className="input-group input-group-sm">
+                                                                    <span className="input-group-text">Max ₹</span>
+                                                                    <input type="number" min="0" className="form-control" value={seoPrices[row.maxKey]} onChange={(e) => handleSeoPriceChange(row.maxKey, e.target.value)} />
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                ))}
+                                                <div className="col-md-6">
+                                                    <label className="form-label fw-semibold small text-secondary mb-1">Luxury — VIP Presidential Expedition (Starting+)</label>
+                                                    <div className="input-group input-group-sm">
+                                                        <span className="input-group-text">From ₹</span>
+                                                        <input type="number" min="0" className="form-control" value={seoPrices.luxury_vip_min} onChange={(e) => handleSeoPriceChange('luxury_vip_min', e.target.value)} />
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {/* Section 5: Traveler Profile Cost Table */}
+                                    <div className="col-12">
+                                        <div className="card border rounded-3 p-3">
+                                            <h6 className="fw-bold text-dark mb-1">5. Traveler Profile Cost Breakdown (<code>/sundarban-tour-cost</code>)</h6>
+                                            <small className="text-muted d-block mb-3">
+                                                Controls the Solo / Couple / Family / Group of 10+ cost comparison table. (Group 10+ Standard automatically uses Lowest Starting Price above.)
+                                            </small>
+                                            <div className="row g-3">
+                                                {[
+                                                    { label: 'Solo Traveler — Standard', minKey: 'cost_solo_std_min', maxKey: 'cost_solo_std_max' },
+                                                    { label: 'Solo Traveler — Deluxe AC', minKey: 'cost_solo_dlx_min', maxKey: 'cost_solo_dlx_max' },
+                                                    { label: 'Couple (2 Adults) — Deluxe AC Total', minKey: 'cost_couple_dlx_min', maxKey: 'cost_couple_dlx_max' },
+                                                    { label: 'Family of 4 — Standard Total', minKey: 'cost_family_std_min', maxKey: 'cost_family_std_max' },
+                                                    { label: 'Family of 4 — Deluxe AC Total', minKey: 'cost_family_dlx_min', maxKey: 'cost_family_dlx_max' }
+                                                ].map((row, idx) => (
+                                                    <div className="col-md-6" key={idx}>
+                                                        <label className="form-label fw-semibold small text-secondary mb-1">{row.label}</label>
+                                                        <div className="row g-2">
+                                                            <div className="col-6">
+                                                                <div className="input-group input-group-sm">
+                                                                    <span className="input-group-text">Min ₹</span>
+                                                                    <input type="number" min="0" className="form-control" value={seoPrices[row.minKey]} onChange={(e) => handleSeoPriceChange(row.minKey, e.target.value)} />
+                                                                </div>
+                                                            </div>
+                                                            <div className="col-6">
+                                                                <div className="input-group input-group-sm">
+                                                                    <span className="input-group-text">Max ₹</span>
+                                                                    <input type="number" min="0" className="form-control" value={seoPrices[row.maxKey]} onChange={(e) => handleSeoPriceChange(row.maxKey, e.target.value)} />
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                ))}
+                                                <div className="col-md-6">
+                                                    <label className="form-label fw-semibold small text-secondary mb-1">Couple (2 Adults) Standard Total &amp; Group 10+ Deluxe</label>
+                                                    <div className="row g-2">
+                                                        <div className="col-6">
+                                                            <div className="input-group input-group-sm">
+                                                                <span className="input-group-text">Couple ₹</span>
+                                                                <input type="number" min="0" className="form-control" value={seoPrices.cost_couple_std} onChange={(e) => handleSeoPriceChange('cost_couple_std', e.target.value)} />
+                                                            </div>
+                                                        </div>
+                                                        <div className="col-6">
+                                                            <div className="input-group input-group-sm">
+                                                                <span className="input-group-text">Grp10 Dlx ₹</span>
+                                                                <input type="number" min="0" className="form-control" value={seoPrices.cost_group10_dlx} onChange={(e) => handleSeoPriceChange('cost_group10_dlx', e.target.value)} />
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
                                     </div>
                                 </div>
                             )}

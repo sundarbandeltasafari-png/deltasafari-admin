@@ -5,6 +5,17 @@ import CopyContentDropdown from "@/components/common/CopyContentDropdown";
 
 export const defaultGuideData = {
   enabled: true,
+  about_section_enabled: true,
+  about_sections: [
+    {
+      heading: "About Sundarban",
+      content: "Most travellers planning a wildlife trip look for standard national parks, yet Sundarban stands apart as the world's largest contiguous mangrove biosphere. Spreading across tidal rivers, estuaries, and lush delta islands, it offers an ecosystem where land and water constantly reshape the horizon.\n\nThe delta operates with a unique rhythm governed by high and low tides. Morning boat safaris glide through mist-covered creeks where kingfishers, sea eagles, and spotted deer gather along the mudbanks, while evenings bring quiet village walks, folk culture, and starlit eco-resort stays.\n\nSmart Sundarban tour packages allocate at least two to three days to experience deep-forest watchtowers like Sajnekhali, Sudhanyakhali, and the Dobanki canopy walk instead of rushing through a single day trip."
+    },
+    {
+      heading: "UNESCO World Heritage Biosphere & Royal Bengal Tiger Habitat",
+      content: "Recognized as a UNESCO World Heritage Site, the Sundarban mangrove forest shelters the iconic Royal Bengal Tiger, estuarine crocodiles, Gangetic and Irrawaddy dolphins, and over 260 bird species. Guided boat cruises led by licensed forest naturalists ensure safe, responsible, and unforgettable wildlife encounters."
+    }
+  ],
   guide_title: "Sundarban Tour Guide",
   guide_subtitle: "Things you have to know before making a Sundarban trip.",
   how_to_reach_title: "How can I make a Sundarban tour comfortable?",
@@ -174,6 +185,46 @@ export default function TouristGuideComponent({ guideData, setGuideData, entityN
     }));
   };
 
+  // --- About Destination / City Scrollable Article Sections Handlers ---
+  const aboutSections = currentGuide.about_sections || defaultGuideData.about_sections || [];
+
+  const handleAboutSectionChange = (index, field, value) => {
+    updateGuide(prev => {
+      const list = [...(prev.about_sections || defaultGuideData.about_sections || [])];
+      list[index] = { ...list[index], [field]: value };
+      return { ...prev, about_sections: list };
+    });
+  };
+
+  const addAboutSection = () => {
+    updateGuide(prev => ({
+      ...prev,
+      about_sections: [
+        ...(prev.about_sections || defaultGuideData.about_sections || []),
+        { heading: "", content: "" }
+      ]
+    }));
+  };
+
+  const removeAboutSection = (index) => {
+    updateGuide(prev => ({
+      ...prev,
+      about_sections: (prev.about_sections || defaultGuideData.about_sections || []).filter((_, i) => i !== index)
+    }));
+  };
+
+  const moveAboutSection = (index, direction) => {
+    updateGuide(prev => {
+      const list = [...(prev.about_sections || defaultGuideData.about_sections || [])];
+      const targetIndex = index + direction;
+      if (targetIndex < 0 || targetIndex >= list.length) return prev;
+      const temp = list[index];
+      list[index] = list[targetIndex];
+      list[targetIndex] = temp;
+      return { ...prev, about_sections: list };
+    });
+  };
+
   return (
     <div className="card border-0 shadow-sm rounded-4 overflow-hidden mb-4 bg-white">
       <div 
@@ -205,6 +256,119 @@ export default function TouristGuideComponent({ guideData, setGuideData, entityN
               onCopy={onCopyContent} 
               currentEntityName={entityName} 
             />
+          </div>
+
+          {/* Section 0: About Destination / City Scrollable Content Box */}
+          <div className="card border-0 shadow-xs rounded-3 p-3 mb-4 bg-white">
+            <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+              <div>
+                <h6 className="fw-bold text-primary mb-0">
+                  <i className="bi bi-file-earmark-richtext me-2"></i>About {entityName} Content Section (Scrollable Article Box)
+                </h6>
+                <small className="text-muted">
+                  Manage the scrollable &quot;About {entityName}&quot; headings and multi-paragraph content displayed on the packages page.
+                </small>
+              </div>
+              <div className="d-flex align-items-center gap-3">
+                <div className="form-check form-switch m-0">
+                  <input
+                    className="form-check-input cursor-pointer"
+                    type="checkbox"
+                    role="switch"
+                    id="aboutSectionEnabledSwitch"
+                    checked={currentGuide.about_section_enabled !== false}
+                    onChange={(e) => handleTextChange("about_section_enabled", e.target.checked)}
+                  />
+                  <label className="form-check-label small fw-semibold text-dark" htmlFor="aboutSectionEnabledSwitch">
+                    {currentGuide.about_section_enabled !== false ? "Visible" : "Hidden"}
+                  </label>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-primary rounded-pill px-3 py-1"
+                  onClick={addAboutSection}
+                >
+                  <i className="bi bi-plus-circle me-1"></i> Add Heading &amp; Paragraphs
+                </button>
+              </div>
+            </div>
+
+            {aboutSections.length === 0 ? (
+              <div className="text-center py-3 bg-light rounded-3 border">
+                <p className="text-muted small mb-2">No custom About sections added yet.</p>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline-primary rounded-pill px-3"
+                  onClick={addAboutSection}
+                >
+                  <i className="bi bi-plus-lg me-1"></i> Create First Section
+                </button>
+              </div>
+            ) : (
+              aboutSections.map((sec, sIdx) => (
+                <div key={sIdx} className="p-3 bg-light rounded-3 border mb-3 position-relative">
+                  <div className="d-flex justify-content-between align-items-center mb-2">
+                    <span className="badge bg-primary-subtle text-primary fw-bold">
+                      Section #{sIdx + 1}
+                    </span>
+                    <div className="d-flex align-items-center gap-1">
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-outline-secondary py-0 px-2"
+                        disabled={sIdx === 0}
+                        onClick={() => moveAboutSection(sIdx, -1)}
+                        title="Move Up"
+                      >
+                        <i className="bi bi-arrow-up"></i>
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-outline-secondary py-0 px-2"
+                        disabled={sIdx === aboutSections.length - 1}
+                        onClick={() => moveAboutSection(sIdx, 1)}
+                        title="Move Down"
+                      >
+                        <i className="bi bi-arrow-down"></i>
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-outline-danger py-0 px-2 ms-1"
+                        onClick={() => removeAboutSection(sIdx)}
+                        title="Remove Section"
+                      >
+                        <i className="bi bi-trash"></i> Remove
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="mb-2">
+                    <label className="form-label small fw-semibold text-muted mb-1">
+                      Heading (e.g., About {entityName} / Key Historical or Travel Highlight)
+                    </label>
+                    <input
+                      type="text"
+                      className="form-control"
+                      placeholder={`e.g. About ${entityName}`}
+                      value={sec.heading || ""}
+                      onChange={(e) => handleAboutSectionChange(sIdx, "heading", e.target.value)}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="form-label small fw-semibold text-muted mb-1">
+                      Paragraphs / Content (separate paragraphs with a blank line)
+                    </label>
+                    <textarea
+                      className="form-control"
+                      rows="5"
+                      placeholder="Write one or more paragraphs about this destination/city..."
+                      value={sec.content || ""}
+                      onChange={(e) => handleAboutSectionChange(sIdx, "content", e.target.value)}
+                    ></textarea>
+                  </div>
+                </div>
+              ))
+            )}
           </div>
 
           {/* Active Switch */}

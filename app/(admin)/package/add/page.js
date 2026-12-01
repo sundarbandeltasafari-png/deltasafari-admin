@@ -300,7 +300,7 @@ function page() {
 
                   <div className="col-md-4">
                     <label className="form-label fw-bold small text-uppercase text-secondary">Sort Order <span className='text-danger'>*</span></label>
-                    <input type="number" name="sort_order" className="form-control  p-3" placeholder="1" onChange={handleChange} onWheel={(e) => e.target.blur()} />
+                    <input type="number" min={1} value={formData.sort_order} name="sort_order" className="form-control  p-3" placeholder="1" onChange={handleChange} onWheel={(e) => e.target.blur()} />
                   </div>
 
                   <div className="col-12">
@@ -580,7 +580,7 @@ function page() {
                       <label className="form-label fw-bold small text-uppercase text-secondary mb-0">
                         Package Category <span className='text-danger'>*</span>
                       </label>
-                      <Link href="/news/category" target="_blank" className="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 text-decoration-none">
+                      <Link href="/blogs/category" target="_blank" className="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 text-decoration-none">
                         <i className="ri-add-line me-1"></i>+ Category
                       </Link>
                     </div>

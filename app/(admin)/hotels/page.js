@@ -269,10 +269,14 @@ export default function HotelsPage() {
                             </thead>
                             <tbody>
                                 {filteredHotels.map((hotel) => {
-                                    const imgSrc = hotel.main_image
-                                        ? (hotel.main_image.startsWith('http') || hotel.main_image.startsWith('/')
-                                            ? hotel.main_image
-                                            : `${process.env.NEXT_PUBLIC_SERVER_URL}${hotel.main_image}`)
+                                    const serverBase = (process.env.NEXT_PUBLIC_SERVER_URL || 'http://localhost:3002/').replace(/\/+$/, '');
+                                    const rawImg = typeof hotel.main_image === 'string' ? hotel.main_image.trim().replace(/\\/g, '/') : '';
+                                    const imgSrc = rawImg
+                                        ? (rawImg.startsWith('http://') || rawImg.startsWith('https://')
+                                            ? rawImg
+                                            : rawImg.startsWith('/assets/')
+                                                ? `http://localhost:3000${rawImg}`
+                                                : `${serverBase}/${rawImg.replace(/^\/+/, '')}`)
                                         : "/images/noimage.jpg";
 
                                     const amenitiesList = Array.isArray(hotel.amenities)

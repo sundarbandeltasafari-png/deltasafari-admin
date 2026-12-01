@@ -105,3 +105,13 @@ export const publishWhatsAppTemplateUrl = `${SERVER_URL}admin/whatsapp/templates
 export const updateWhatsAppTemplateStatusUrl = `${SERVER_URL}admin/whatsapp/templates/`; // append :id/status
 export const syncMetaTemplatesStatusUrl = `${SERVER_URL}admin/whatsapp/templates/sync-meta`;
 export const deleteWhatsAppTemplateItemUrl = `${SERVER_URL}admin/whatsapp/templates/`;
+
+// Facebook / Meta Lead Ads Integration Endpoints
+export const getFacebookLeadSettingsUrl = `${SERVER_URL}admin/crm/facebook-leads/settings`;
+export const updateFacebookLeadSettingsUrl = `${SERVER_URL}admin/crm/facebook-leads/settings`;
+export const testFacebookConnectionUrl = `${SERVER_URL}admin/crm/facebook-leads/test-connection`;
+export const subscribeFacebookPageUrl = `${SERVER_URL}admin/crm/facebook-leads/subscribe-page`;
+export const getFacebookLeadFormsUrl = `${SERVER_URL}admin/crm/facebook-leads/forms`;
+export const syncFacebookFormLeadsUrl = `${SERVER_URL}admin/crm/facebook-leads/sync-form`;
+export const simulateFacebookLeadUrl = `${SERVER_URL}admin/crm/facebook-leads/simulate`;
+export const getFacebookLeadsLogUrl = `${SERVER_URL}admin/crm/facebook-leads/logs`;

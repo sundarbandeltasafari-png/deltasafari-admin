@@ -43,6 +43,17 @@ export const getSundarbanSeoUrl = `${serverUrl}admin/sundarban/seo`;
 export const getSundarbanPageSeoParticularUrl = (key) => `${serverUrl}admin/sundarban/seo/${key}`;
 export const updateSundarbanSeoUrl = (key = '') => key ? `${serverUrl}admin/sundarban/seo/${key}` : `${serverUrl}admin/sundarban/seo`;
 
+// Sundarban Blogs Manager
+export const getSundarbanBlogsUrl = `${serverUrl}admin/sundarban/blogs`;
+export const getSundarbanBlogCategoriesUrl = `${serverUrl}admin/sundarban/blogs/categories`;
+export const getSundarbanBlogMediaUrl = `${serverUrl}admin/sundarban/blogs/media`;
+export const uploadSundarbanBlogImageUrl = `${serverUrl}admin/sundarban/blogs/upload-image`;
+export const getSundarbanBlogDetailUrl = (id) => `${serverUrl}admin/sundarban/blogs/${id}`;
+export const createSundarbanBlogUrl = `${serverUrl}admin/sundarban/blogs`;
+export const updateSundarbanBlogUrl = (id) => `${serverUrl}admin/sundarban/blogs/${id}`;
+export const toggleSundarbanBlogStatusUrl = (id) => `${serverUrl}admin/sundarban/blogs/${id}/status`;
+export const deleteSundarbanBlogUrl = (id) => `${serverUrl}admin/sundarban/blogs/${id}`;
+
 // Generic Image Upload
 export const uploadSundarbanImageUrl = `${serverUrl}admin/sundarban/upload-image`;
 

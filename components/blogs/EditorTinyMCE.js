@@ -1,7 +1,7 @@
 import React from 'react';
 import { Editor } from '@tinymce/tinymce-react';
 
-export default function EditorTinyMCE({ handleEditorChange, value }) {
+export default function EditorTinyMCE({ handleEditorChange, value, onImageUpload = null }) {
   return (
     <Editor
       apiKey={'c5nqkc7jadyaytjmb828w1snv8btq5hu8y7t94hrzz4eleye'}
@@ -20,7 +20,14 @@ export default function EditorTinyMCE({ handleEditorChange, value }) {
         toolbar: 'undo redo | blocks | ' +
           'bold italic forecolor | alignleft aligncenter ' +
           'alignright alignjustify | bullist numlist outdent indent | ' +
-          'removeformat | help',
+          'link image table code | removeformat | help',
+        ...(onImageUpload ? {
+          automatic_uploads: true,
+          images_upload_handler: async (blobInfo) => {
+            const file = blobInfo.blob();
+            return await onImageUpload(file, blobInfo.filename());
+          }
+        } : {}),
         tinymceai_token_provider: async () => {
           await fetch(`https://demo.api.tiny.cloud/1/c5nqkc7jadyaytjmb828w1snv8btq5hu8y7t94hrzz4eleye/auth/random`, { method: "POST", credentials: "include" });
           return { token: await fetch(`https://demo.api.tiny.cloud/1/c5nqkc7jadyaytjmb828w1snv8btq5hu8y7t94hrzz4eleye/jwt/tinymceai`, { credentials: "include" }).then(r => r.text()) };

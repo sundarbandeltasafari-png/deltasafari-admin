@@ -164,6 +164,7 @@ export default function WhatsAppLeadsPage() {
     // Follow-up Modal State
     const [followupModalOpen, setFollowupModalOpen] = useState(false);
     const [savingFollowup, setSavingFollowup] = useState(false);
+    const [existingFollowupRemarks, setExistingFollowupRemarks] = useState('');
     const [followupFormData, setFollowupFormData] = useState({
         contact_id: null,
         lead_name: '',
@@ -183,6 +184,7 @@ export default function WhatsAppLeadsPage() {
         custom_package_name: '',
         package_rate: '',
         next_followup_date: '',
+        is_quiet: false,
         extra_note: ''
     });
 
@@ -642,6 +644,7 @@ export default function WhatsAppLeadsPage() {
         };
 
         const initialRooms = [{ id: 1, room_number: 1, type: 'non_ac', extra_charge: 0, bed_type: 'Double Bed', bed_charge: 0 }];
+        setExistingFollowupRemarks('');
         setFollowupFormData({
             contact_id: contact.id,
             lead_name: contact.name || '',
@@ -660,6 +663,7 @@ export default function WhatsAppLeadsPage() {
             custom_package_name: '',
             package_rate: '',
             next_followup_date: '',
+            is_quiet: false,
             extra_note: ''
         });
         setFollowupModalOpen(true);
@@ -721,6 +725,7 @@ export default function WhatsAppLeadsPage() {
                 const loadedInfants = Math.max(0, parseInt(f.infants, 10) || 0);
                 const totalPax = loadedAdults + loadedChildren + loadedInfants;
 
+                setExistingFollowupRemarks(f.extra_note || '');
                 setFollowupFormData({
                     contact_id: contact.id,
                     lead_name: f.lead_name || contact.name || '',
@@ -739,8 +744,9 @@ export default function WhatsAppLeadsPage() {
                     package_name: selectedPkgVal,
                     custom_package_name: customPkgVal,
                     package_rate: f.package_rate || '',
-                    next_followup_date: formatDateVal(f.next_followup_date),
-                    extra_note: f.extra_note || ''
+                    next_followup_date: Number(f.is_quiet) === 1 ? '' : formatDateVal(f.next_followup_date),
+                    is_quiet: Number(f.is_quiet) === 1,
+                    extra_note: ''
                 });
             }
         } catch (e) {}
@@ -874,7 +880,9 @@ export default function WhatsAppLeadsPage() {
             number_of_persons: totalPax || 1,
             total_rooms: (followupFormData.rooms || []).length || followupFormData.total_rooms || 1,
             rooms: followupFormData.rooms,
-            room_details: followupFormData.rooms
+            room_details: followupFormData.rooms,
+            is_quiet: followupFormData.is_quiet ? 1 : 0,
+            next_followup_date: followupFormData.is_quiet ? '' : followupFormData.next_followup_date
         };
 
         try {
@@ -1862,7 +1870,11 @@ export default function WhatsAppLeadsPage() {
                                                                 ID #{contact.id}
                                                             </small>
                                                             <span className="text-muted" style={{ fontSize: '10px' }}>•</span>
-                                                            {contact.lead_source === 'custom' ? (
+                                                            {contact.lead_source === 'facebook' ? (
+                                                                <span className="badge bg-primary bg-opacity-10 text-primary px-1.5 py-0.5 rounded fw-semibold" style={{ fontSize: '10px' }}>
+                                                                    Facebook Lead
+                                                                </span>
+                                                            ) : contact.lead_source === 'custom' ? (
                                                                 <span className="badge bg-info bg-opacity-10 text-info px-1.5 py-0.5 rounded fw-semibold" style={{ fontSize: '10px' }}>
                                                                     Manual Lead
                                                                 </span>
@@ -1878,7 +1890,12 @@ export default function WhatsAppLeadsPage() {
 
                                             {/* Lead Source Indicator Badge */}
                                             <td>
-                                                {contact.lead_source === 'custom' ? (
+                                                {contact.lead_source === 'facebook' ? (
+                                                    <span className="badge bg-label-primary px-2.5 py-1.5 rounded-pill d-inline-flex align-items-center gap-1.5 fw-semibold" style={{ fontSize: '11.5px' }}>
+                                                        <i className="ri ri-facebook-circle-fill text-primary"></i>
+                                                        <span>Facebook Lead</span>
+                                                    </span>
+                                                ) : contact.lead_source === 'custom' ? (
                                                     <span className="badge bg-label-info px-2.5 py-1.5 rounded-pill d-inline-flex align-items-center gap-1.5 fw-semibold" style={{ fontSize: '11.5px' }}>
                                                         <i className="ri ri-user-add-line text-info"></i>
                                                         <span>Custom Lead</span>
@@ -2937,18 +2954,61 @@ export default function WhatsAppLeadsPage() {
                                     <div className="row g-3">
                                         <div className="col-12 col-md-6">
                                             <label className="form-label small fw-bold text-danger">
-                                                Next Follow-up Date <span className="text-danger">*</span>
+                                                Next Follow-up Date {!followupFormData.is_quiet && <span className="text-danger">*</span>}
                                             </label>
                                             <input 
                                                 type="date" 
-                                                className="form-control rounded-3 border-primary"
-                                                value={followupFormData.next_followup_date}
-                                                onChange={(e) => setFollowupFormData({ ...followupFormData, next_followup_date: e.target.value })}
-                                                required
+                                                className={`form-control rounded-3 ${followupFormData.is_quiet ? 'bg-light text-muted' : 'border-primary'}`}
+                                                value={followupFormData.is_quiet ? '' : followupFormData.next_followup_date}
+                                                onChange={(e) => setFollowupFormData({ ...followupFormData, next_followup_date: e.target.value, is_quiet: false })}
+                                                disabled={followupFormData.is_quiet}
+                                                required={!followupFormData.is_quiet}
                                             />
+                                            <div className="form-check form-switch mt-2">
+                                                <input
+                                                    className="form-check-input"
+                                                    type="checkbox"
+                                                    role="switch"
+                                                    id="waQuietLeadSwitch"
+                                                    checked={Boolean(followupFormData.is_quiet)}
+                                                    onChange={(e) => {
+                                                        const checked = e.target.checked;
+                                                        setFollowupFormData({
+                                                            ...followupFormData,
+                                                            is_quiet: checked,
+                                                            next_followup_date: checked ? '' : followupFormData.next_followup_date
+                                                        });
+                                                    }}
+                                                />
+                                                <label className="form-check-label small fw-semibold text-secondary" htmlFor="waQuietLeadSwitch">
+                                                    <i className="ri ri-moon-clear-line me-1"></i>
+                                                    Quiet lead for some time
+                                                </label>
+                                            </div>
+                                            {followupFormData.is_quiet && (
+                                                <small className="text-muted mt-1 d-block" style={{ fontSize: '11px' }}>
+                                                    This lead will be shown at the last of the Lead Follow-up panel.
+                                                </small>
+                                            )}
                                         </div>
+                                        {existingFollowupRemarks && (
+                                            <div className="col-12">
+                                                <label className="form-label small fw-semibold text-secondary d-flex align-items-center gap-1">
+                                                    <i className="ri ri-history-line"></i>
+                                                    <span>Previous Remarks</span>
+                                                </label>
+                                                <div
+                                                    className="p-2.5 rounded-3 border bg-light text-dark small"
+                                                    style={{ maxHeight: '140px', overflowY: 'auto', whiteSpace: 'pre-line', wordBreak: 'break-word', lineHeight: '1.45' }}
+                                                >
+                                                    {existingFollowupRemarks}
+                                                </div>
+                                            </div>
+                                        )}
                                         <div className="col-12">
-                                            <label className="form-label small fw-semibold">Follow-up Note / Client Remarks</label>
+                                            <label className="form-label small fw-semibold">
+                                                {existingFollowupRemarks ? 'Add New Remark / Follow-up Note' : 'Follow-up Note / Client Remarks'}
+                                            </label>
                                             <textarea 
                                                 className="form-control rounded-3"
                                                 rows="3"
@@ -2956,6 +3016,11 @@ export default function WhatsAppLeadsPage() {
                                                 value={followupFormData.extra_note}
                                                 onChange={(e) => setFollowupFormData({ ...followupFormData, extra_note: e.target.value })}
                                             ></textarea>
+                                            {existingFollowupRemarks && (
+                                                <small className="text-muted mt-1 d-block" style={{ fontSize: '11px' }}>
+                                                    New remark will be saved at the end of previous remarks (previous remarks will be preserved).
+                                                </small>
+                                            )}
                                         </div>
                                     </div>
                                 </div>
@@ -2964,7 +3029,7 @@ export default function WhatsAppLeadsPage() {
                                     <button 
                                         type="button" 
                                         onClick={() => {
-                                            const item = { ...followupFormData };
+                                            const item = { ...followupFormData, extra_note: existingFollowupRemarks || followupFormData.extra_note };
                                             setFollowupModalOpen(false);
                                             handleOpenConvertModal(item);
                                         }}

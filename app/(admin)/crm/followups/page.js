@@ -119,6 +119,7 @@ export default function LeadFollowupsPage() {
     }, []);
 
     // Follow-up Form State
+    const [existingRemarks, setExistingRemarks] = useState('');
     const [formData, setFormData] = useState({
         contact_id: null,
         lead_name: '',
@@ -138,6 +139,7 @@ export default function LeadFollowupsPage() {
         custom_package_name: '',
         package_rate: '',
         next_followup_date: '',
+        is_quiet: false,
         extra_note: ''
     });
 
@@ -253,6 +255,8 @@ export default function LeadFollowupsPage() {
                 queryParams.push(`is_converted=false`);
                 if (currentTab === 'today') {
                     queryParams.push(`is_today_only=true`);
+                } else if (currentTab === 'quiet') {
+                    queryParams.push(`is_quiet=true`);
                 } else if (['hot', 'warm', 'cold'].includes(currentTab)) {
                     queryParams.push(`lead_type=${currentTab}`);
                 }
@@ -271,20 +275,30 @@ export default function LeadFollowupsPage() {
                     ? res.followups.filter(f => f.is_converted == 1)
                     : res.followups.filter(f => f.is_converted != 1);
 
-                // Client-side sort guarantee for follow-up date
+                // Client-side sort guarantee: quieted leads ALWAYS stay at the last of the lead panel
                 let sortedList = [...filtered];
-                if (currentSort === 'followup_date_asc') {
-                    sortedList.sort((a, b) => {
-                        if (!a.next_followup_date) return 1;
-                        if (!b.next_followup_date) return -1;
-                        return new Date(a.next_followup_date).getTime() - new Date(b.next_followup_date).getTime();
-                    });
-                } else if (currentSort === 'followup_date_desc') {
-                    sortedList.sort((a, b) => {
-                        if (!a.next_followup_date) return 1;
-                        if (!b.next_followup_date) return -1;
-                        return new Date(b.next_followup_date).getTime() - new Date(a.next_followup_date).getTime();
-                    });
+                if (currentTab !== 'converted') {
+                    if (currentSort === 'followup_date_asc') {
+                        sortedList.sort((a, b) => {
+                            const aQuiet = Number(a.is_quiet) === 1 ? 1 : 0;
+                            const bQuiet = Number(b.is_quiet) === 1 ? 1 : 0;
+                            if (aQuiet !== bQuiet) return aQuiet - bQuiet;
+                            if (!a.next_followup_date) return 1;
+                            if (!b.next_followup_date) return -1;
+                            return new Date(a.next_followup_date).getTime() - new Date(b.next_followup_date).getTime();
+                        });
+                    } else if (currentSort === 'followup_date_desc') {
+                        sortedList.sort((a, b) => {
+                            const aQuiet = Number(a.is_quiet) === 1 ? 1 : 0;
+                            const bQuiet = Number(b.is_quiet) === 1 ? 1 : 0;
+                            if (aQuiet !== bQuiet) return aQuiet - bQuiet;
+                            if (!a.next_followup_date) return 1;
+                            if (!b.next_followup_date) return -1;
+                            return new Date(b.next_followup_date).getTime() - new Date(a.next_followup_date).getTime();
+                        });
+                    } else {
+                        sortedList.sort((a, b) => (Number(a.is_quiet) === 1 ? 1 : 0) - (Number(b.is_quiet) === 1 ? 1 : 0));
+                    }
                 }
 
                 setFollowups(sortedList);
@@ -854,6 +868,7 @@ export default function LeadFollowupsPage() {
         const loadedInfants = item.infants !== undefined && item.infants !== null ? Number(item.infants) : 0;
         const totalPax = loadedAdults + loadedChildren + loadedInfants;
 
+        setExistingRemarks(item.extra_note || '');
         setFormData({
             contact_id: item.contact_id || item.id,
             lead_name: item.lead_name || item.name || '',
@@ -872,7 +887,8 @@ export default function LeadFollowupsPage() {
             package_name: selectedPkgVal,
             custom_package_name: customPkgVal,
             package_rate: item.package_rate || '',
-            next_followup_date: formatDateVal(item.next_followup_date),
+            next_followup_date: Number(item.is_quiet) === 1 ? '' : formatDateVal(item.next_followup_date),
+            is_quiet: Number(item.is_quiet) === 1,
             extra_note: ''
         });
         setEditModalOpen(true);
@@ -1020,7 +1036,9 @@ export default function LeadFollowupsPage() {
             number_of_persons: totalPax,
             total_rooms: (formData.rooms || []).length || formData.total_rooms || 1,
             rooms: formData.rooms,
-            room_details: formData.rooms
+            room_details: formData.rooms,
+            is_quiet: formData.is_quiet ? 1 : 0,
+            next_followup_date: formData.is_quiet ? '' : formData.next_followup_date
         };
 
         try {
@@ -1093,7 +1111,14 @@ export default function LeadFollowupsPage() {
     };
 
     // Calculate follow-up badge status
-    const getFollowupDateBadge = (dateStr) => {
+    const getFollowupDateBadge = (dateStr, isQuiet = false) => {
+        if (Number(isQuiet) === 1) {
+            return (
+                <span className="badge bg-label-secondary border px-2.5 py-1 rounded-pill d-inline-flex align-items-center gap-1 fw-semibold">
+                    <i className="ri ri-moon-clear-line"></i> Quiet for some time
+                </span>
+            );
+        }
         if (!dateStr) {
             return <span className="badge bg-label-secondary">No date set</span>;
         }
@@ -1380,6 +1405,15 @@ export default function LeadFollowupsPage() {
 
                             <button
                                 type="button"
+                                onClick={() => handleTabChange('quiet')}
+                                className={`btn btn-sm rounded-pill px-3 d-inline-flex align-items-center gap-1 ${activeTab === 'quiet' ? 'btn-secondary text-white shadow-sm' : 'btn-outline-secondary'}`}
+                            >
+                                <i className="ri ri-moon-clear-line"></i>
+                                <span>Quiet ({stats.quiet_leads || 0})</span>
+                            </button>
+
+                            <button
+                                type="button"
                                 onClick={() => handleTabChange('converted')}
                                 className={`btn btn-sm rounded-pill px-3 d-inline-flex align-items-center gap-1 ${activeTab === 'converted' ? 'btn-success text-white shadow-sm' : 'btn-outline-success'}`}
                             >
@@ -1549,8 +1583,8 @@ export default function LeadFollowupsPage() {
             </div>
 
             {/* 4. Follow-up Leads Table */}
-            <div className="card shadow-sm border-0 rounded-4 overflow-hidden">
-                <div className="card-header bg-transparent border-bottom py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+            <div className="card shadow-sm border-0 rounded-4">
+                <div className="card-header bg-transparent border-bottom py-3 d-flex align-items-center justify-content-between flex-wrap gap-2 rounded-top-4">
                     <div>
                         {activeTab === 'converted' ? (
                             <h5 className="mb-0 fw-bold text-success d-flex align-items-center gap-2">
@@ -1893,14 +1927,14 @@ export default function LeadFollowupsPage() {
                                             )}
                                         </div>
                                     </th>
-                                    <th>Latest Note</th>
+                                    <th>Remarks</th>
                                     {isSuperAdmin && <th>Assigned Admin</th>}
                                     <th className="text-center pe-4" style={{ width: '80px' }}>Action</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 {followups.filter(item => item.is_converted != 1).map((item) => (
-                                    <tr key={item.followup_id}>
+                                    <tr key={item.followup_id} className={Number(item.is_quiet) === 1 ? 'table-light opacity-75' : ''}>
                                         {/* Lead Name & Contact */}
                                         <td className="ps-4">
                                             <div className="d-flex align-items-center gap-2.5">
@@ -1935,7 +1969,38 @@ export default function LeadFollowupsPage() {
 
                                         {/* Lead Temperature Type */}
                                         <td>
-                                            {getLeadTypeBadge(item.lead_type)}
+                                            <div className="d-flex flex-column align-items-start gap-1">
+                                                {getLeadTypeBadge(item.lead_type)}
+                                                {(item.lead_source === 'facebook' || (typeof item.extra_note === 'string' && item.extra_note.includes('[Facebook Lead #'))) && (
+                                                    <Link
+                                                        href="/crm/facebook-leads"
+                                                        className="badge rounded-pill px-2 py-0.5 text-decoration-none d-inline-flex align-items-center gap-1 bg-label-primary text-primary border border-primary border-opacity-25"
+                                                        style={{ fontSize: '10.5px' }}
+                                                        title="Synced from Facebook / Meta Lead Ads"
+                                                    >
+                                                        <i className="ri ri-facebook-circle-fill"></i>
+                                                        <span>Facebook Lead</span>
+                                                    </Link>
+                                                )}
+                                                {(item.booking_id || (typeof item.extra_note === 'string' && item.extra_note.includes('[Website Booking #'))) && (() => {
+                                                    const noteMatch = typeof item.extra_note === 'string'
+                                                        ? item.extra_note.match(/\[Website Booking #(\d+)\s*\|\s*([^\]]+)\]/i)
+                                                        : null;
+                                                    const bId = item.booking_id || (noteMatch ? noteMatch[1] : null);
+                                                    const isSundarban = String(item.booking_platform || (noteMatch ? noteMatch[2] : '')).toLowerCase().includes('sundarban');
+                                                    return (
+                                                        <Link
+                                                            href="/bookings"
+                                                            className={`badge rounded-pill px-2 py-0.5 text-decoration-none d-inline-flex align-items-center gap-1 ${isSundarban ? 'bg-label-success text-success border border-success border-opacity-25' : 'bg-label-primary text-primary border border-primary border-opacity-25'}`}
+                                                            style={{ fontSize: '10.5px' }}
+                                                            title="View in Reservations / Bookings"
+                                                        >
+                                                            <i className="ri ri-global-line"></i>
+                                                            <span>{isSundarban ? 'Sundarban' : 'DeltaSafari'} Booking{bId ? ` #${bId}` : ''}</span>
+                                                        </Link>
+                                                    );
+                                                })()}
+                                            </div>
                                         </td>
 
                                         {/* Travel Information */}
@@ -1979,18 +2044,18 @@ export default function LeadFollowupsPage() {
                                         {/* Next Follow-up Date */}
                                         <td>
                                             <div>
-                                                {getFollowupDateBadge(item.next_followup_date)}
+                                                {getFollowupDateBadge(item.next_followup_date, item.is_quiet)}
                                                 <small className="text-muted d-block mt-1 font-monospace" style={{ fontSize: '11.5px' }}>
-                                                    {formatDate(item.next_followup_date)}
+                                                    {Number(item.is_quiet) === 1 ? 'Paused — shown at bottom' : formatDate(item.next_followup_date)}
                                                 </small>
                                             </div>
                                         </td>
 
-                                        {/* Extra Note / Latest Remarks */}
-                                        <td style={{ maxWidth: '240px' }}>
+                                        {/* Extra Note / Remarks (chronological, newest at end) */}
+                                        <td style={{ maxWidth: '280px', minWidth: '200px' }}>
                                             <div 
-                                                className="text-muted small text-truncate" 
-                                                style={{ maxWidth: '230px' }}
+                                                className="text-muted small" 
+                                                style={{ maxWidth: '270px', maxHeight: '78px', overflowY: 'auto', whiteSpace: 'pre-line', wordBreak: 'break-word', lineHeight: '1.4' }}
                                                 title={item.extra_note || 'No notes added'}
                                             >
                                                 {item.extra_note || <span className="fst-italic text-muted opacity-75">No remarks</span>}
@@ -2217,16 +2282,25 @@ export default function LeadFollowupsPage() {
                     )}
                 </div>
 
-                {/* Pagination */}
+                {/* Sticky Bottom Pagination */}
                 {totalPages > 1 && (
-                    <div className="card-footer bg-transparent border-top py-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
-                        <span className="text-muted small">
-                            Page {currentPage} of {totalPages} ({totalItems} total leads)
+                    <div
+                        className="card-footer border-top py-3 px-4 d-flex align-items-center justify-content-between flex-wrap gap-2 rounded-bottom-4"
+                        style={{
+                            position: 'sticky',
+                            bottom: 0,
+                            zIndex: 20,
+                            backgroundColor: 'var(--bs-card-bg, #ffffff)',
+                            boxShadow: '0 -4px 16px rgba(15, 23, 42, 0.08)'
+                        }}
+                    >
+                        <span className="text-muted small fw-medium">
+                            Page <strong>{currentPage}</strong> of <strong>{totalPages}</strong> ({totalItems} total leads)
                         </span>
-                        <div className="d-flex gap-1">
+                        <div className="d-flex align-items-center gap-2">
                             <button
                                 type="button"
-                                className="btn btn-sm btn-outline-secondary rounded-pill px-3"
+                                className="btn btn-sm btn-outline-secondary rounded-pill px-3 d-inline-flex align-items-center gap-1 fw-semibold"
                                 disabled={currentPage <= 1 || loading}
                                 onClick={() => {
                                     const prev = currentPage - 1;
@@ -2234,11 +2308,13 @@ export default function LeadFollowupsPage() {
                                     fetchFollowups(prev, activeTab);
                                 }}
                             >
-                                Previous
+                                <i className="ri ri-arrow-left-s-line"></i>
+                                <span>Previous</span>
                             </button>
                             <button
                                 type="button"
-                                className="btn btn-sm btn-outline-secondary rounded-pill px-3"
+                                className="btn btn-sm btn-primary rounded-pill px-3 d-inline-flex align-items-center gap-1 fw-semibold"
+                                style={{ backgroundColor: '#0066cc', borderColor: '#0066cc' }}
                                 disabled={currentPage >= totalPages || loading}
                                 onClick={() => {
                                     const next = currentPage + 1;
@@ -2246,7 +2322,8 @@ export default function LeadFollowupsPage() {
                                     fetchFollowups(next, activeTab);
                                 }}
                             >
-                                Next
+                                <span>Next</span>
+                                <i className="ri ri-arrow-right-s-line"></i>
                             </button>
                         </div>
                     </div>
@@ -3428,21 +3505,61 @@ export default function LeadFollowupsPage() {
                                     <div className="row g-3">
                                         <div className="col-12 col-md-6">
                                             <label className="form-label small fw-bold text-danger">
-                                                Next Follow-up Date <span className="text-danger">*</span>
+                                                Next Follow-up Date {!formData.is_quiet && <span className="text-danger">*</span>}
                                             </label>
                                             <input 
                                                 type="date" 
-                                                className="form-control rounded-3 border-primary"
-                                                value={formData.next_followup_date}
-                                                onChange={(e) => setFormData({ ...formData, next_followup_date: e.target.value })}
-                                                required
+                                                className={`form-control rounded-3 ${formData.is_quiet ? 'bg-light text-muted' : 'border-primary'}`}
+                                                value={formData.is_quiet ? '' : formData.next_followup_date}
+                                                onChange={(e) => setFormData({ ...formData, next_followup_date: e.target.value, is_quiet: false })}
+                                                disabled={formData.is_quiet}
+                                                required={!formData.is_quiet}
                                             />
+                                            <div className="form-check form-switch mt-2">
+                                                <input
+                                                    className="form-check-input"
+                                                    type="checkbox"
+                                                    role="switch"
+                                                    id="quietLeadSwitch"
+                                                    checked={Boolean(formData.is_quiet)}
+                                                    onChange={(e) => {
+                                                        const checked = e.target.checked;
+                                                        setFormData({
+                                                            ...formData,
+                                                            is_quiet: checked,
+                                                            next_followup_date: checked ? '' : formData.next_followup_date
+                                                        });
+                                                    }}
+                                                />
+                                                <label className="form-check-label small fw-semibold text-secondary" htmlFor="quietLeadSwitch">
+                                                    <i className="ri ri-moon-clear-line me-1"></i>
+                                                    Quiet lead for some time
+                                                </label>
+                                            </div>
                                             <small className="text-muted mt-1 d-block" style={{ fontSize: '11px' }}>
-                                                Sets the date this lead appears under "Today's Follow-up"
+                                                {formData.is_quiet
+                                                    ? 'This lead is quieted/paused and will appear at the last of the Lead Follow-up panel.'
+                                                    : 'Sets the date this lead appears under "Today\'s Follow-up"'}
                                             </small>
                                         </div>
+                                        {existingRemarks && (
+                                            <div className="col-12">
+                                                <label className="form-label small fw-semibold text-secondary d-flex align-items-center gap-1">
+                                                    <i className="ri ri-history-line"></i>
+                                                    <span>Previous Remarks</span>
+                                                </label>
+                                                <div
+                                                    className="p-2.5 rounded-3 border bg-light text-dark small"
+                                                    style={{ maxHeight: '140px', overflowY: 'auto', whiteSpace: 'pre-line', wordBreak: 'break-word', lineHeight: '1.45' }}
+                                                >
+                                                    {existingRemarks}
+                                                </div>
+                                            </div>
+                                        )}
                                         <div className="col-12">
-                                            <label className="form-label small fw-semibold">Follow-up Note / Client Remarks</label>
+                                            <label className="form-label small fw-semibold">
+                                                {existingRemarks ? 'Add New Remark / Follow-up Note' : 'Follow-up Note / Client Remarks'}
+                                            </label>
                                             <textarea 
                                                 className="form-control rounded-3"
                                                 rows="3"
@@ -3451,7 +3568,9 @@ export default function LeadFollowupsPage() {
                                                 onChange={(e) => setFormData({ ...formData, extra_note: e.target.value })}
                                             ></textarea>
                                             <small className="text-muted mt-1 d-block" style={{ fontSize: '11px' }}>
-                                                An audit log will automatically record your note with date, time, and admin user credentials.
+                                                {existingRemarks
+                                                    ? 'New remark will be saved at the end of previous remarks (previous remarks will be preserved).'
+                                                    : 'An audit log will automatically record your note with date, time, and admin user credentials.'}
                                             </small>
                                         </div>
                                     </div>

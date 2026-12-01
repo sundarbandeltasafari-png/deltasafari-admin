@@ -77,7 +77,7 @@ export default function SundarbanContactPage() {
                         <span>Sundarban Contact &amp; Helpline Manager</span>
                     </h4>
                     <p className="text-muted small mb-0">
-                        Configure customer helplines, WhatsApp live desk, Kolkata and Godkhali physical offices, and map locations.
+                        Configure customer helplines, WhatsApp live desk, office address, and map location.
                     </p>
                 </div>
             </div>
@@ -175,40 +175,27 @@ export default function SundarbanContactPage() {
                         </div>
                     </div>
 
-                    {/* SECTION 2: Physical Office Addresses */}
+                    {/* SECTION 2: Office Address */}
                     <div className="card shadow-sm border-0 rounded-4 mb-4">
                         <div className="card-header bg-white border-bottom py-3">
                             <h5 className="mb-0 fw-bold text-dark d-flex align-items-center gap-2">
                                 <i className="ri ri-building-2-line text-primary"></i>
-                                <span>Boarding Jetty &amp; Kolkata City Offices</span>
+                                <span>Office Address</span>
                             </h5>
                         </div>
                         <div className="card-body p-4">
                             <div className="row g-3">
-                                <div className="col-md-6">
-                                    <label className="form-label fw-semibold">Godkhali Ferry Ghat &amp; Boarding Jetty Address</label>
+                                <div className="col-12">
+                                    <label className="form-label fw-semibold">Office Address</label>
                                     <textarea
                                         rows="3"
                                         name="address"
                                         value={contact.address || ''}
                                         onChange={handleInputChange}
                                         className="form-control"
-                                        placeholder="Godkhali Ferry Ghat, Opposite Gosaba Island, South 24 Parganas, West Bengal - 743370"
+                                        placeholder="Enter your office address (leave blank to hide address on the website)"
                                     ></textarea>
-                                    <small className="text-muted">Main embarkation point for all luxury launch vessels and houseboats.</small>
-                                </div>
-
-                                <div className="col-md-6">
-                                    <label className="form-label fw-semibold">Kolkata City Booking Desk Address</label>
-                                    <textarea
-                                        rows="3"
-                                        name="kolkata_office_address"
-                                        value={contact.kolkata_office_address || ''}
-                                        onChange={handleInputChange}
-                                        className="form-control"
-                                        placeholder="Salt Lake Sector V & Indian Museum Pickup Hub, Kolkata, West Bengal - 700091"
-                                    ></textarea>
-                                    <small className="text-muted">Central Kolkata consultation and AC vehicle pickup hub.</small>
+                                    <small className="text-muted">Displayed on the Contact page and website footer. Leave blank if you do not want to show an address.</small>
                                 </div>
 
                                 <div className="col-12">

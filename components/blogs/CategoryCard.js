@@ -48,7 +48,9 @@ function CategoryCard({ category, level }) {
               <p className="text-muted small mb-0 mt-1 line-clamp-1">
                 {category.description || 'No description available for this category.'}
               </p>
-              {permisions.includes('/news/editcategory') && <div onClick={(e)=>{route.push('/news/editcategory/'+urlEncode(category?.id))}} className ='position-relative mt-3 btn btn-primary'>+ Edit Category</div>}
+              {(permisions?.includes('/blogs/editcategory') || permisions?.includes('/news/editcategory') || permisions?.includes('*')) && (
+                <div onClick={(e)=>{ e.stopPropagation(); route.push('/blogs/editcategory/'+urlEncode(category?.id)); }} className='position-relative mt-3 btn btn-primary'>+ Edit Category</div>
+              )}
             </div>
 
             {/* Child Counter */}

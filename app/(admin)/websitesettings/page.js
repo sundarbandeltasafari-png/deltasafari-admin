@@ -16,6 +16,7 @@ const page = () => {
         twitter_card: 'summary_large_image', twitter_title: '',
         twitter_description: '', twitter_image: '', robots_meta: 'index, follow',
         canonical_url: '',
+        google_business_profile_url: '',
         google_client_id: '', google_client_secret: '', google_auth_token: '', enable_google_login: 1
     });
 
@@ -147,6 +148,22 @@ const page = () => {
                                             <div className="col-md-12 mb-3">
                                                 <label className="form-label fw-semibold">Global Website Title</label>
                                                 <input type="text" className="form-control" name="site_title" value={settings.site_title || ''} onChange={handleInputChange} />
+                                            </div>
+                                            <div className="col-md-12 mb-3">
+                                                <label className="form-label fw-semibold">
+                                                    <i className="ri-google-fill text-danger me-1"></i> Google Business Profile / Reviews URL
+                                                </label>
+                                                <input
+                                                    type="url"
+                                                    className="form-control"
+                                                    name="google_business_profile_url"
+                                                    value={settings.google_business_profile_url || ''}
+                                                    onChange={handleInputChange}
+                                                    placeholder="https://g.page/r/YOUR_GOOGLE_BUSINESS_PROFILE_ID/review"
+                                                />
+                                                <small className="text-muted d-block mt-1">
+                                                    Paste your official Google Business Profile / Google Maps review link. Used by the &ldquo;View Google Reviews&rdquo; button across the website.
+                                                </small>
                                             </div>
                                             <div className="col-md-6 mb-3">
                                                 <label className="form-label fw-semibold d-flex justify-content-between align-items-center">

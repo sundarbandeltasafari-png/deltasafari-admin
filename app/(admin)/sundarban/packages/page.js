@@ -115,9 +115,12 @@ export default function SundarbanPackagesPage() {
                                         className="w-100 h-100"
                                         style={{ objectFit: 'cover' }}
                                     />
-                                    <div className="position-absolute top-0 start-0 m-3">
+                                    <div className="position-absolute top-0 start-0 m-3 d-flex align-items-center gap-1.5">
                                         <span className={`badge ${pkg.status === 1 ? 'bg-success' : 'bg-secondary'} rounded-pill px-2.5 py-1`}>
                                             {pkg.status === 1 ? 'Published' : 'Draft'}
+                                        </span>
+                                        <span className="badge bg-dark bg-opacity-75 text-white rounded-pill px-2.5 py-1">
+                                            Order #{pkg.sort_order ?? 1}
                                         </span>
                                     </div>
                                     <div className="position-absolute top-0 end-0 m-3">

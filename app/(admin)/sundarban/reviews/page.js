@@ -28,7 +28,7 @@ export default function SundarbanReviewsPage() {
         review_date: '',
         title: '',
         review_text: '',
-        google_review_url: 'https://www.google.com/search?q=Delta+Safari+Reviews',
+        google_review_url: '',
         is_featured: 1,
         is_active: 1,
         sort_order: 0
@@ -66,7 +66,7 @@ export default function SundarbanReviewsPage() {
             review_date: new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
             title: '',
             review_text: '',
-            google_review_url: 'https://www.google.com/search?q=Delta+Safari+Reviews',
+            google_review_url: '',
             is_featured: 1,
             is_active: 1,
             sort_order: reviews.length + 1
@@ -433,7 +433,7 @@ export default function SundarbanReviewsPage() {
                                                     className="form-control"
                                                     value={formData.google_review_url}
                                                     onChange={(e) => setFormData({ ...formData, google_review_url: e.target.value })}
-                                                    placeholder="https://www.google.com/search?q=..."
+                                                    placeholder="Leave blank to use Google Business Profile link from Settings"
                                                 />
                                             </div>
                                         </div>

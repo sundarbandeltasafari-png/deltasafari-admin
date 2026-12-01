@@ -209,9 +209,9 @@ function HeaderAdmin() {
     const hasContacts = hasRouteAccess('/contacts');
     const showCommonSection = hasWebsiteSettings || hasGeneralSettings || hasFaqPages || hasSeoPages || hasCommonPages || hasContacts;
 
-    // Blog section items
-    const hasBlogCategory = hasRouteAccess('/news/category');
-    const hasBlog = hasRouteAccess('/news');
+    // Blog section items (DeltaSafari Blogs)
+    const hasBlogCategory = hasRouteAccess('/blogs/category') || hasRouteAccess('/news/category') || hasRouteAccess('/blogs');
+    const hasBlog = hasRouteAccess('/blogs') || hasRouteAccess('/news');
     const showBlogSection = hasBlogCategory || hasBlog;
 
     // Users & Roles section items
@@ -225,6 +225,7 @@ function HeaderAdmin() {
     // Sundarban Delta Safari section items
     const hasSundarbanAll = hasRouteAccess('/sundarban');
     const hasSundarbanDashboard = hasRouteAccess('/sundarban/dashboard') || hasSundarbanAll;
+    const hasSundarbanBlogs = hasRouteAccess('/sundarban/blogs') || hasSundarbanAll;
     const hasSundarbanGuide = hasRouteAccess('/sundarban/guide') || hasSundarbanAll;
     const hasSundarbanGallery = hasRouteAccess('/sundarban/gallery') || hasSundarbanAll;
     const hasSundarbanAbout = hasRouteAccess('/sundarban/about') || hasSundarbanAll;
@@ -236,7 +237,7 @@ function HeaderAdmin() {
     const hasSundarbanPackages = hasRouteAccess('/sundarban/packages') || hasSundarbanAll;
     const hasSundarbanLeads = hasRouteAccess('/sundarban/leads') || hasSundarbanAll;
     const hasSundarbanSettings = hasRouteAccess('/sundarban/settings') || hasSundarbanAll;
-    const showSundarbanSection = hasSundarbanAll || hasSundarbanDashboard || hasSundarbanGuide || hasSundarbanGallery || hasSundarbanAbout || hasSundarbanFaqs || hasSundarbanContact || hasSundarbanReviews || hasSundarbanSeo || hasSundarbanBranding || hasSundarbanPackages || hasSundarbanLeads || hasSundarbanSettings;
+    const showSundarbanSection = hasSundarbanAll || hasSundarbanDashboard || hasSundarbanBlogs || hasSundarbanGuide || hasSundarbanGallery || hasSundarbanAbout || hasSundarbanFaqs || hasSundarbanContact || hasSundarbanReviews || hasSundarbanSeo || hasSundarbanBranding || hasSundarbanPackages || hasSundarbanLeads || hasSundarbanSettings;
 
     // Dashboard item
     const showDashboard = hasRouteAccess('/dashboard');
@@ -367,6 +368,14 @@ function HeaderAdmin() {
                                         </Link>
                                     </li>
                                 )}
+                                {hasSundarbanBlogs && (
+                                    <li className={`menu-item menu-item-parent ${pathname.startsWith("/sundarban/blogs") ? 'active' : ''}`} onClick={openParentmenu}>
+                                        <Link href="/sundarban/blogs" className="menu-link">
+                                            <i className="menu-icon icon-base ri ri-article-line text-success"></i>
+                                            <div data-i18n="Blogs">Blogs</div>
+                                        </Link>
+                                    </li>
+                                )}
                                 {hasSundarbanGuide && (
                                     <li className={`menu-item menu-item-parent ${pathname.startsWith("/sundarban/guide") ? 'active' : ''}`} onClick={openParentmenu}>
                                         <Link href="/sundarban/guide" className="menu-link">
@@ -484,6 +493,12 @@ function HeaderAdmin() {
                             <Link href="/crm/whatsapp" className="menu-link">
                                 <i className="menu-icon icon-base ri ri-whatsapp-line text-success"></i>
                                 <div data-i18n="WhatsApp Leads">WhatsApp Leads</div>
+                            </Link>
+                        </li>
+                        <li className={`menu-item menu-item-parent ${pathname.startsWith("/crm/facebook-leads") ? 'active' : ''}`} onClick={openParentmenu}>
+                            <Link href="/crm/facebook-leads" className="menu-link">
+                                <i className="menu-icon icon-base ri ri-facebook-circle-fill text-primary"></i>
+                                <div data-i18n="Facebook Leads">Facebook Leads</div>
                             </Link>
                         </li>
                         {Number(user?.admin) === 1 && (
@@ -641,25 +656,25 @@ function HeaderAdmin() {
                             </>
                         )}
 
-                        {/* Blog Section */}
+                        {/* Blog Section (DeltaSafari Blogs) */}
                         {showBlogSection && (
                             <>
                                 <li className="menu-header small mt-5">
                                     <span className="menu-header-text" data-i18n="Blog">Blog</span>
                                 </li>
                                 {hasBlogCategory && (
-                                    <li className={`menu-item menu-item-parent ${pathname == "/news/category" || pathname == "/news/addcategory" || pathname == "/news/editcategory" ? 'active' : ''}`} onClick={openParentmenu}>
-                                        <Link href="/news/category" className="menu-link">
+                                    <li className={`menu-item menu-item-parent ${pathname.startsWith("/blogs/category") || pathname.startsWith("/blogs/addcategory") || pathname.startsWith("/blogs/editcategory") ? 'active' : ''}`} onClick={openParentmenu}>
+                                        <Link href="/blogs/category" className="menu-link">
                                             <i className="menu-icon icon-base ri ri-menu-search-line"></i>
                                             <div data-i18n="Blog Category">Blog Category</div>
                                         </Link>
                                     </li>
                                 )}
                                 {hasBlog && (
-                                    <li className={`menu-item menu-item-parent ${pathname == "/news" || pathname == "/news/add" || pathname == "/news/edit" ? 'active' : ''}`} onClick={openParentmenu}>
-                                        <Link href="/news" className="menu-link">
-                                            <i className="menu-icon icon-base ri ri-news-line"></i>
-                                            <div data-i18n="Blog">Blog</div>
+                                    <li className={`menu-item menu-item-parent ${pathname === "/blogs" || pathname.startsWith("/blogs/add") && !pathname.startsWith("/blogs/addcategory") || pathname.startsWith("/blogs/edit/") ? 'active' : ''}`} onClick={openParentmenu}>
+                                        <Link href="/blogs" className="menu-link">
+                                            <i className="menu-icon icon-base ri ri-article-line"></i>
+                                            <div data-i18n="Blogs">Blogs</div>
                                         </Link>
                                     </li>
                                 )}

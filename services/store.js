@@ -19,9 +19,24 @@ const rootReducer = combineReducers({
   permision: permisionReducer
 })
 
+const KNOWN_REDUCER_KEYS = ['theme', 'adminAuth', 'permision'];
+
 const persistConfig = {
-  key: 'root',
+  key: 'deltasafari-admin',
   storage,
+  whitelist: KNOWN_REDUCER_KEYS,
+  migrate: (state) => {
+    if (!state || typeof state !== 'object') {
+      return Promise.resolve(state);
+    }
+    const sanitizedState = {};
+    for (const key of Object.keys(state)) {
+      if (key === '_persist' || KNOWN_REDUCER_KEYS.includes(key)) {
+        sanitizedState[key] = state[key];
+      }
+    }
+    return Promise.resolve(sanitizedState);
+  },
 }
 
 const persistedReducer = persistReducer(persistConfig, rootReducer)

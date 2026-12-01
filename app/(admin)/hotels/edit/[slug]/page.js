@@ -89,6 +89,7 @@ export default function EditHotelPage() {
 
     // Main Image
     const [existingMainImage, setExistingMainImage] = useState(null);
+    const [removeMainImage, setRemoveMainImage] = useState(false);
     const [newMainImage, setNewMainImage] = useState(null);
     const [newMainImagePreview, setNewMainImagePreview] = useState(null);
 
@@ -261,6 +262,7 @@ export default function EditHotelPage() {
     // Media Handlers
     const handleMainImageChange = (file) => {
         if (!file) return;
+        setRemoveMainImage(false);
         setNewMainImage(file);
         setNewMainImagePreview(URL.createObjectURL(file));
     };
@@ -327,6 +329,8 @@ export default function EditHotelPage() {
 
             if (newMainImage) {
                 uploadData.append('main_image', newMainImage);
+            } else if (removeMainImage) {
+                uploadData.append('remove_main_image', '1');
             }
 
             newGalleryImages.forEach(file => {
@@ -362,11 +366,17 @@ export default function EditHotelPage() {
         );
     }
 
-    const currentMainImageSrc = newMainImagePreview || (existingMainImage
-        ? (existingMainImage.startsWith('http') || existingMainImage.startsWith('/')
-            ? existingMainImage
-            : `${process.env.NEXT_PUBLIC_SERVER_URL}${existingMainImage}`)
-        : null);
+    const serverBase = (process.env.NEXT_PUBLIC_SERVER_URL || 'http://localhost:3002/').replace(/\/+$/, '');
+    const resolveAdminHotelImg = (raw) => {
+        if (!raw || typeof raw !== 'string') return null;
+        const norm = raw.trim().replace(/\\/g, '/');
+        if (!norm) return null;
+        if (norm.startsWith('http://') || norm.startsWith('https://')) return norm;
+        if (norm.startsWith('/assets/')) return `http://localhost:3000${norm}`;
+        return `${serverBase}/${norm.replace(/^\/+/, '')}`;
+    };
+
+    const currentMainImageSrc = newMainImagePreview || resolveAdminHotelImg(existingMainImage);
 
     return (
         <div className="container-xxl flex-grow-1 container-p-y">
@@ -869,9 +879,9 @@ export default function EditHotelPage() {
                                         />
                                         <button
                                             type="button"
-                                            onClick={() => { setNewMainImage(null); setNewMainImagePreview(null); setExistingMainImage(null); }}
+                                            onClick={() => { setNewMainImage(null); setNewMainImagePreview(null); setExistingMainImage(null); setRemoveMainImage(true); }}
                                             className="btn btn-danger btn-sm position-absolute top-0 end-0 m-2 rounded-circle"
-                                            title="Replace Image"
+                                            title="Remove / Replace Image"
                                         >
                                             <i className="ri-close-line"></i>
                                         </button>
@@ -892,7 +902,7 @@ export default function EditHotelPage() {
                                     ref={mainImageRef}
                                     accept="image/*"
                                     hidden
-                                    onChange={(e) => handleMainImageChange(e.target.files[0])}
+                                    onChange={(e) => { handleMainImageChange(e.target.files[0]); e.target.value = ''; }}
                                 />
                                 {currentMainImageSrc && (
                                     <button
@@ -928,7 +938,7 @@ export default function EditHotelPage() {
                                     accept="image/*"
                                     multiple
                                     hidden
-                                    onChange={(e) => handleGalleryImagesChange(e.target.files)}
+                                    onChange={(e) => { handleGalleryImagesChange(e.target.files); e.target.value = ''; }}
                                 />
 
                                 {existingGallery.length === 0 && newGalleryPreviews.length === 0 ? (
@@ -944,9 +954,7 @@ export default function EditHotelPage() {
                                     <div className="row g-2">
                                         {/* Existing Gallery Images */}
                                         {existingGallery.map((img, eIdx) => {
-                                            const src = img.startsWith('http') || img.startsWith('/')
-                                                ? img
-                                                : `${process.env.NEXT_PUBLIC_SERVER_URL}${img}`;
+                                            const src = resolveAdminHotelImg(img) || '/images/noimage.jpg';
                                             return (
                                                 <div key={`existing-${eIdx}`} className="col-6 position-relative">
                                                     <div className="rounded-2 overflow-hidden border" style={{ height: '90px' }}>

@@ -73,6 +73,12 @@ export default function SundarbanDashboardPage() {
                 </div>
                 <div className="d-flex gap-2 flex-wrap">
                     <Link 
+                        href="/sundarban/blogs" 
+                        className="btn btn-outline-success d-flex align-items-center gap-2 rounded-pill px-3 shadow-xs"
+                    >
+                        <i className="ri ri-article-line"></i> Manage Blogs
+                    </Link>
+                    <Link 
                         href="/sundarban/settings" 
                         className="btn btn-outline-warning d-flex align-items-center gap-2 rounded-pill px-3 shadow-xs"
                     >

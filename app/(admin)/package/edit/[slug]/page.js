@@ -286,7 +286,7 @@ function page() {
       showError('Please select any category', 'category');
       return;
     }
-    else if (assets.length == 0 && images.length == 0 && videos.length == 0) {
+    else if ((assets.length - deletedAssets.length) <= 0 && images.length == 0 && videos.length == 0) {
       showError('Please add package media details', 'media');
       return;
     }
@@ -653,7 +653,7 @@ function page() {
                       <label className="form-label fw-bold small text-uppercase text-secondary mb-0">
                         Package Category <span className='text-danger'>*</span>
                       </label>
-                      <Link href="/news/category" target="_blank" className="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 text-decoration-none">
+                      <Link href="/blogs/category" target="_blank" className="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 text-decoration-none">
                         <i className="ri-add-line me-1"></i>+ Category
                       </Link>
                     </div>
@@ -768,7 +768,7 @@ function page() {
                     </div>
                   </div>
 
-                  <MultiMediaUpload assets={assets} setDeletedAssets={setDeletedAssets} images={images} setImages={setImages} videos={videos} setVideos={setVideos} />
+                  <MultiMediaUpload assets={assets} deletedAssets={deletedAssets} setDeletedAssets={setDeletedAssets} images={images} setImages={setImages} videos={videos} setVideos={setVideos} />
                 </div>
 
               </div>

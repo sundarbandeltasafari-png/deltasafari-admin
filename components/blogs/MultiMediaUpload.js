@@ -1,45 +1,96 @@
 "use client";
 import React, { useState, useRef, useEffect } from 'react';
 
-export default function MediaUpload({ setImages, setVideos, images = [], videos = [], assets, setDeletedAssets, deletedAssets }) {
-  // Local object URLs for previews stored in arrays
-  const [previews, setPreviews] = useState({
-    images: assets && assets.length > 0 ? assets.map((asset) => { if (asset.type == 1) { return asset?.path } }) : [],
-    videos: assets && assets.length > 0 ? assets.map((asset) => { if (asset.type == 2) { return asset?.path } }) : []
-  });
+/**
+ * Unified Multi-Media Uploader for Packages (Add & Edit)
+ * Separately tracks existing server assets vs newly added File uploads
+ * so deleting previous images or newly added images never corrupts indices or crashes.
+ */
+export default function MediaUpload({
+  setImages,
+  setVideos,
+  images = [],
+  videos = [],
+  assets = [],
+  setDeletedAssets,
+  deletedAssets = []
+}) {
+  const [existingImages, setExistingImages] = useState([]);
+  const [existingVideos, setExistingVideos] = useState([]);
+  const [newImagePreviews, setNewImagePreviews] = useState([]); // [{ file, url }]
+  const [newVideoPreviews, setNewVideoPreviews] = useState([]); // [{ file, url }]
   const [isDraggingImage, setIsDraggingImage] = useState(false);
   const [isDraggingVideo, setIsDraggingVideo] = useState(false);
 
-
-  // Refs for hidden inputs
   const imageInputRef = useRef(null);
   const videoInputRef = useRef(null);
+  const blobUrlsRef = useRef([]);
 
-  // Memory cleanup: Revoke object URLs when previews change or component unmounts
+  // Sync existing assets whenever assets prop loads/changes
+  useEffect(() => {
+    const deletedIds = new Set((deletedAssets || []).map((a) => a?.id).filter(Boolean));
+    const deletedPaths = new Set((deletedAssets || []).map((a) => a?.path).filter(Boolean));
+    const list = Array.isArray(assets) ? assets : [];
+
+    const imgs = list.filter(
+      (a) =>
+        a &&
+        a.path &&
+        (Number(a.type) === 1 || a.type === null || a.type === undefined) &&
+        !deletedIds.has(a.id) &&
+        !deletedPaths.has(a.path)
+    );
+    const vids = list.filter(
+      (a) =>
+        a &&
+        a.path &&
+        Number(a.type) === 2 &&
+        !deletedIds.has(a.id) &&
+        !deletedPaths.has(a.path)
+    );
+
+    setExistingImages(imgs);
+    setExistingVideos(vids);
+  }, [assets, deletedAssets]);
+
+  // Cleanup all created blob URLs only on unmount
   useEffect(() => {
     return () => {
-      previews.images.forEach(url => {
-        if (url && url?.startsWith('blob:')) URL.revokeObjectURL(url);
-      });
-      previews.videos.forEach(url => {
-        if (url && url?.startsWith('blob:')) URL.revokeObjectURL(url);
+      blobUrlsRef.current.forEach((url) => {
+        try {
+          URL.revokeObjectURL(url);
+        } catch (e) {}
       });
     };
-  }, [previews]);
+  }, []);
+
+  const resolveServerUrl = (rawPath) => {
+    if (!rawPath || typeof rawPath !== 'string') return '';
+    const cleaned = rawPath.replace(/\\/g, '/').trim();
+    if (cleaned.startsWith('http://') || cleaned.startsWith('https://') || cleaned.startsWith('blob:')) {
+      return cleaned;
+    }
+    const base = (process.env.NEXT_PUBLIC_SERVER_URL || 'http://localhost:3002/').replace(/\/+$/, '');
+    return `${base}/${cleaned.replace(/^\/+/, '')}`;
+  };
 
   // Unified multi-file handler
   const handleFiles = (fileList, type) => {
     if (!fileList || fileList.length === 0) return;
 
     const newFiles = Array.from(fileList);
-    const newUrls = newFiles.map(file => URL.createObjectURL(file));
+    const entries = newFiles.map((file) => {
+      const url = URL.createObjectURL(file);
+      blobUrlsRef.current.push(url);
+      return { file, url };
+    });
 
     if (type === "image") {
-      setImages(prev => [...(Array.isArray(prev) ? prev : []), ...newFiles]);
-      setPreviews(prev => ({ ...prev, images: [...prev.images, ...newUrls] }));
+      setImages((prev) => [...(Array.isArray(prev) ? prev : []), ...newFiles]);
+      setNewImagePreviews((prev) => [...prev, ...entries]);
     } else if (type === "video") {
-      setVideos(prev => [...(Array.isArray(prev) ? prev : []), ...newFiles]);
-      setPreviews(prev => ({ ...prev, videos: [...prev.videos, ...newUrls] }));
+      setVideos((prev) => [...(Array.isArray(prev) ? prev : []), ...newFiles]);
+      setNewVideoPreviews((prev) => [...prev, ...entries]);
     }
   };
 
@@ -54,31 +105,40 @@ export default function MediaUpload({ setImages, setVideos, images = [], videos 
     }
   };
 
-  // Item removal logic
-  const removeItem = (indexToRemove, type, e) => {
-    e.stopPropagation(); // Prevents clicking through to open the file upload dialogue
-
+  // Remove an existing asset stored in DB
+  const removeExistingAsset = (asset, type, e) => {
+    e.stopPropagation();
+    if (typeof setDeletedAssets === 'function') {
+      setDeletedAssets((prev) => {
+        const list = Array.isArray(prev) ? prev : [];
+        const already = list.some((item) => (asset.id && item?.id === asset.id) || item?.path === asset.path);
+        return already ? list : [...list, asset];
+      });
+    }
     if (type === 'image') {
-      const urlToRemove = previews.images[indexToRemove];
-
-      if (urlToRemove?.startsWith('blob:')){
-        URL.revokeObjectURL(urlToRemove);
-      }else{
-        setDeletedAssets([...deletedAssets, ...assets.filter((asset)=> asset.path == urlToRemove)])
-      }
-
-      setPreviews(prev => ({ ...prev, images: prev.images.filter((_, idx) => idx !== indexToRemove) }));
-      setImages(prev => prev.filter((_, idx) => idx !== indexToRemove));
+      setExistingImages((prev) => prev.filter((item) => (asset.id ? item.id !== asset.id : item.path !== asset.path)));
     } else {
-      const urlToRemove = previews.videos[indexToRemove];
-      if (urlToRemove?.startsWith('blob:')){
-        URL.revokeObjectURL(urlToRemove);
-      }else{
-        setDeletedAssets([...deletedAssets, ...assets.filter((asset)=> asset.path == urlToRemove)])
-      }
+      setExistingVideos((prev) => prev.filter((item) => (asset.id ? item.id !== asset.id : item.path !== asset.path)));
+    }
+  };
 
-      setPreviews(prev => ({ ...prev, videos: prev.videos.filter((_, idx) => idx !== indexToRemove) }));
-      setVideos(prev => prev.filter((_, idx) => idx !== indexToRemove));
+  // Remove a newly added local File before submit
+  const removeNewFile = (indexToRemove, type, e) => {
+    e.stopPropagation();
+    if (type === 'image') {
+      const target = newImagePreviews[indexToRemove];
+      if (target?.url) {
+        try { URL.revokeObjectURL(target.url); } catch (err) {}
+      }
+      setNewImagePreviews((prev) => prev.filter((_, idx) => idx !== indexToRemove));
+      setImages((prev) => (Array.isArray(prev) ? prev.filter((_, idx) => idx !== indexToRemove) : []));
+    } else {
+      const target = newVideoPreviews[indexToRemove];
+      if (target?.url) {
+        try { URL.revokeObjectURL(target.url); } catch (err) {}
+      }
+      setNewVideoPreviews((prev) => prev.filter((_, idx) => idx !== indexToRemove));
+      setVideos((prev) => (Array.isArray(prev) ? prev.filter((_, idx) => idx !== indexToRemove) : []));
     }
   };
 
@@ -93,12 +153,13 @@ export default function MediaUpload({ setImages, setVideos, images = [], videos 
         <div className="mb-4">
           <label className="form-label fw-semibold small">Featured Images</label>
           <div
-            className={`upload-zone rounded border-2 border-dashed p-4 text-center ${isDraggingImage ? 'bg-primary-subtle border-primary' : 'bg-light'
-              }`}
+            className={`upload-zone rounded border-2 border-dashed p-4 text-center ${
+              isDraggingImage ? 'bg-primary-subtle border-primary' : 'bg-light'
+            }`}
             onDragOver={(e) => { e.preventDefault(); setIsDraggingImage(true); }}
             onDragLeave={() => setIsDraggingImage(false)}
             onDrop={(e) => onDrop(e, 'image')}
-            onClick={() => imageInputRef.current.click()}
+            onClick={() => imageInputRef.current?.click()}
             style={{ cursor: 'pointer', transition: 'all 0.2s' }}
           >
             <div className="py-2">
@@ -111,36 +172,63 @@ export default function MediaUpload({ setImages, setVideos, images = [], videos 
               hidden
               multiple
               accept="image/*,.ico,.svg"
-              onChange={(e) => handleFiles(e.target.files, 'image')}
+              onChange={(e) => {
+                handleFiles(e.target.files, 'image');
+                e.target.value = '';
+              }}
             />
           </div>
 
-          {/* Image Previews Grid */}
-          {((previews.images && previews.images.length > 0) || (images && images.length > 0)) && (
+          {/* Image Previews Grid (Existing + New) */}
+          {(existingImages.length > 0 || newImagePreviews.length > 0) && (
             <div className="row g-2 mt-2">
-              {(previews.images.length > 0 ? previews.images : images).map((imgSrc, index) => {
-                const finalSrc = typeof imgSrc === 'string' && !imgSrc.startsWith('blob:')
-                  ? (process.env.NEXT_PUBLIC_SERVER_URL || '') + imgSrc
-                  : imgSrc;
-
-                if (typeof finalSrc !== 'string') return null;
-
-                return (
-                  <div key={`img-${index}`} className="col-4 col-sm-3 position-relative">
-                    <div className="ratio ratio-1x1 border rounded overflow-hidden bg-dark">
-                      <img src={finalSrc} className="img-fluid object-fit-cover" alt={`Preview ${index + 1}`} />
-                    </div>
-                    <button
-                      type="button"
-                      className="btn btn-danger btn-sm rounded-circle position-absolute top-0 end-0 m-1 p-0 d-flex align-items-center justify-content-center"
-                      style={{ width: '22px', height: '22px', fontSize: '12px', zIndex: 2 }}
-                      onClick={(e) => removeItem(index, 'image', e)}
-                    >
-                      ×
-                    </button>
+              {existingImages.map((asset, index) => (
+                <div key={`existing-img-${asset.id || index}`} className="col-4 col-sm-3 position-relative">
+                  <div className="ratio ratio-1x1 border rounded overflow-hidden bg-dark">
+                    <img
+                      src={resolveServerUrl(asset.path)}
+                      className="img-fluid object-fit-cover"
+                      alt={`Existing Image ${index + 1}`}
+                    />
                   </div>
-                );
-              })}
+                  <button
+                    type="button"
+                    title="Delete image"
+                    className="btn btn-danger btn-sm rounded-circle position-absolute top-0 end-0 m-1 p-0 d-flex align-items-center justify-content-center shadow-sm"
+                    style={{ width: '24px', height: '24px', fontSize: '14px', lineHeight: 1, zIndex: 2 }}
+                    onClick={(e) => removeExistingAsset(asset, 'image', e)}
+                  >
+                    ×
+                  </button>
+                </div>
+              ))}
+
+              {newImagePreviews.map((item, index) => (
+                <div key={`new-img-${index}-${item.url}`} className="col-4 col-sm-3 position-relative">
+                  <div className="ratio ratio-1x1 border border-primary rounded overflow-hidden bg-dark">
+                    <img
+                      src={item.url}
+                      className="img-fluid object-fit-cover"
+                      alt={`New Image ${index + 1}`}
+                    />
+                  </div>
+                  <span
+                    className="badge bg-primary position-absolute bottom-0 start-0 m-1"
+                    style={{ fontSize: '9px', zIndex: 2 }}
+                  >
+                    New
+                  </span>
+                  <button
+                    type="button"
+                    title="Remove image"
+                    className="btn btn-danger btn-sm rounded-circle position-absolute top-0 end-0 m-1 p-0 d-flex align-items-center justify-content-center shadow-sm"
+                    style={{ width: '24px', height: '24px', fontSize: '14px', lineHeight: 1, zIndex: 2 }}
+                    onClick={(e) => removeNewFile(index, 'image', e)}
+                  >
+                    ×
+                  </button>
+                </div>
+              ))}
             </div>
           )}
         </div>
@@ -149,12 +237,13 @@ export default function MediaUpload({ setImages, setVideos, images = [], videos 
         <div className="mb-0">
           <label className="form-label fw-semibold small">Featured Videos</label>
           <div
-            className={`upload-zone rounded border-2 border-dashed p-4 text-center ${isDraggingVideo ? 'bg-primary-subtle border-primary' : 'bg-light'
-              }`}
+            className={`upload-zone rounded border-2 border-dashed p-4 text-center ${
+              isDraggingVideo ? 'bg-primary-subtle border-primary' : 'bg-light'
+            }`}
             onDragOver={(e) => { e.preventDefault(); setIsDraggingVideo(true); }}
             onDragLeave={() => setIsDraggingVideo(false)}
             onDrop={(e) => onDrop(e, 'video')}
-            onClick={() => videoInputRef.current.click()}
+            onClick={() => videoInputRef.current?.click()}
             style={{ cursor: 'pointer', transition: 'all 0.2s' }}
           >
             <div className="py-2">
@@ -165,39 +254,51 @@ export default function MediaUpload({ setImages, setVideos, images = [], videos 
               type="file"
               ref={videoInputRef}
               hidden
-              multiple // Added to allow picking multiple videos natively
+              multiple
               accept="video/*"
-              onChange={(e) => handleFiles(e.target.files, 'video')}
+              onChange={(e) => {
+                handleFiles(e.target.files, 'video');
+                e.target.value = '';
+              }}
             />
           </div>
 
-          {/* Video Previews Grid */}
-          {((previews.videos && previews.videos.length > 0) || (videos && videos.length > 0)) && (
+          {/* Video Previews Grid (Existing + New) */}
+          {(existingVideos.length > 0 || newVideoPreviews.length > 0) && (
             <div className="row g-2 mt-2">
-              {(previews.videos.length > 0 ? previews.videos : videos).map((vidSrc, index) => {
-                const finalSrc = typeof vidSrc === 'string' && !vidSrc.startsWith('blob:')
-                  ? (process.env.NEXT_PUBLIC_SERVER_URL || '') + vidSrc
-                  : vidSrc;
-
-                if (typeof finalSrc !== 'string') return null;
-
-                return (
-                  <div key={`vid-${index}`} className="col-6 col-sm-4 position-relative">
-                    {/* ratio-16x9 looks cleaner for video templates over a 1x1 grid */}
-                    <div className="ratio ratio-16x9 border rounded overflow-hidden bg-dark" onClick={(e) => e.stopPropagation()}>
-                      <video src={finalSrc} controls className="w-100 h-100" />
-                    </div>
-                    <button
-                      type="button"
-                      className="btn btn-danger btn-sm rounded-circle position-absolute top-0 end-0 m-1 p-0 d-flex align-items-center justify-content-center"
-                      style={{ width: '22px', height: '22px', fontSize: '12px', zIndex: 2 }}
-                      onClick={(e) => removeItem(index, 'video', e)}
-                    >
-                      ×
-                    </button>
+              {existingVideos.map((asset, index) => (
+                <div key={`existing-vid-${asset.id || index}`} className="col-6 col-sm-4 position-relative">
+                  <div className="ratio ratio-16x9 border rounded overflow-hidden bg-dark" onClick={(e) => e.stopPropagation()}>
+                    <video src={resolveServerUrl(asset.path)} controls className="w-100 h-100" />
                   </div>
-                );
-              })}
+                  <button
+                    type="button"
+                    title="Delete video"
+                    className="btn btn-danger btn-sm rounded-circle position-absolute top-0 end-0 m-1 p-0 d-flex align-items-center justify-content-center shadow-sm"
+                    style={{ width: '24px', height: '24px', fontSize: '14px', lineHeight: 1, zIndex: 2 }}
+                    onClick={(e) => removeExistingAsset(asset, 'video', e)}
+                  >
+                    ×
+                  </button>
+                </div>
+              ))}
+
+              {newVideoPreviews.map((item, index) => (
+                <div key={`new-vid-${index}-${item.url}`} className="col-6 col-sm-4 position-relative">
+                  <div className="ratio ratio-16x9 border border-primary rounded overflow-hidden bg-dark" onClick={(e) => e.stopPropagation()}>
+                    <video src={item.url} controls className="w-100 h-100" />
+                  </div>
+                  <button
+                    type="button"
+                    title="Remove video"
+                    className="btn btn-danger btn-sm rounded-circle position-absolute top-0 end-0 m-1 p-0 d-flex align-items-center justify-content-center shadow-sm"
+                    style={{ width: '24px', height: '24px', fontSize: '14px', lineHeight: 1, zIndex: 2 }}
+                    onClick={(e) => removeNewFile(index, 'video', e)}
+                  >
+                    ×
+                  </button>
+                </div>
+              ))}
             </div>
           )}
         </div>

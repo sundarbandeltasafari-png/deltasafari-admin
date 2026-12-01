@@ -35,8 +35,20 @@ export default function AssignLeadsPage() {
     const [contactsLoading, setContactsLoading] = useState(false);
     const [searchTerm, setSearchTerm] = useState('');
     const [filterAssignee, setFilterAssignee] = useState('');
+    const [currentPage, setCurrentPage] = useState(1);
+    const [pageSize, setPageSize] = useState(20);
+    const [totalLeads, setTotalLeads] = useState(0);
+    const [managersPage, setManagersPage] = useState(1);
+    const managersPerPage = 10;
     const [updatingUserId, setUpdatingUserId] = useState(null);
     const [reassigningContactId, setReassigningContactId] = useState(null);
+
+    const totalPages = Math.max(1, Math.ceil(totalLeads / pageSize));
+    const totalManagerPages = Math.max(1, Math.ceil(managers.length / managersPerPage));
+    const paginatedManagers = managers.slice(
+        (managersPage - 1) * managersPerPage,
+        managersPage * managersPerPage
+    );
 
     // Delete Lead Confirmation Modal State
     const [deleteModalOpen, setDeleteModalOpen] = useState(false);
@@ -62,14 +74,11 @@ export default function AssignLeadsPage() {
             if (res?.status) {
                 showMessage('success', res.msg || 'Lead deleted successfully.');
                 setDeleteModalOpen(false);
-                setContacts(prev => prev.filter(c => c.id !== leadToDelete.id));
-                setStats(prev => ({
-                    ...prev,
-                    total_leads: Math.max(0, (prev.total_leads || 1) - 1),
-                    assigned_leads: leadToDelete.assigned_to ? Math.max(0, (prev.assigned_leads || 1) - 1) : prev.assigned_leads,
-                    unassigned_leads: !leadToDelete.assigned_to ? Math.max(0, (prev.unassigned_leads || 1) - 1) : prev.unassigned_leads
-                }));
+                const remainingOnPage = contacts.length - 1;
+                const targetPage = remainingOnPage <= 0 && currentPage > 1 ? currentPage - 1 : currentPage;
                 setLeadToDelete(null);
+                fetchContacts(targetPage, searchTerm, filterAssignee, pageSize);
+                fetchLeadManagers();
             } else {
                 showMessage('error', res?.msg || 'Failed to delete lead.');
             }
@@ -98,20 +107,30 @@ export default function AssignLeadsPage() {
         }
     };
 
-    const fetchContacts = async () => {
+    const fetchContacts = async (
+        page = currentPage,
+        search = searchTerm,
+        assignee = filterAssignee,
+        limit = pageSize
+    ) => {
         if (!token) return;
         setContactsLoading(true);
         try {
             const res = await axios.get(getWhatsAppContactsUrl, {
                 headers: { 'Authorization': `Bearer ${token}` },
                 params: {
-                    search: searchTerm,
-                    assigned_to: isSuperAdmin ? filterAssignee : undefined,
-                    limit: 50
+                    search,
+                    assigned_to: isSuperAdmin ? assignee : undefined,
+                    page,
+                    limit
                 }
             });
             if (res.data?.status) {
-                setContacts(res.data.data || []);
+                const rows = res.data.data || [];
+                const total = Number(res.data.total ?? rows.length);
+                setContacts(rows);
+                setTotalLeads(total);
+                setCurrentPage(res.data.page || page);
             }
         } catch (err) {
             console.error('Error loading contacts:', err);
@@ -133,7 +152,7 @@ export default function AssignLeadsPage() {
             return;
         }
         setLoading(true);
-        Promise.all([fetchContacts(), fetchLeadManagers()]).finally(() => {
+        Promise.all([fetchContacts(1, '', '', pageSize), fetchLeadManagers()]).finally(() => {
             setLoading(false);
         });
     }, [token, isSuperAdmin]);
@@ -184,7 +203,7 @@ export default function AssignLeadsPage() {
             if (res.data?.status) {
                 const assignedManager = managers.find(m => String(m.user_id) === String(newUserId));
                 showMessage('success', newUserId ? `Lead assigned to ${assignedManager?.name || 'Admin User'}.` : 'Lead unassigned.');
-                fetchContacts();
+                fetchContacts(currentPage, searchTerm, filterAssignee, pageSize);
                 if (isSuperAdmin) fetchLeadManagers();
             } else {
                 showMessage('error', res.data?.msg || 'Failed to reassign lead');
@@ -198,8 +217,40 @@ export default function AssignLeadsPage() {
 
     const handleSearchSubmit = (e) => {
         e.preventDefault();
-        fetchContacts();
+        setCurrentPage(1);
+        fetchContacts(1, searchTerm, filterAssignee, pageSize);
     };
+
+    const handlePageChange = (nextPage) => {
+        if (nextPage < 1 || nextPage > totalPages || nextPage === currentPage || contactsLoading) return;
+        setCurrentPage(nextPage);
+        fetchContacts(nextPage, searchTerm, filterAssignee, pageSize);
+    };
+
+    const handlePageSizeChange = (newSize) => {
+        setPageSize(newSize);
+        setCurrentPage(1);
+        fetchContacts(1, searchTerm, filterAssignee, newSize);
+    };
+
+    const getPageNumbers = () => {
+        const pages = [];
+        if (totalPages <= 7) {
+            for (let i = 1; i <= totalPages; i++) pages.push(i);
+        } else {
+            pages.push(1);
+            if (currentPage > 3) pages.push('...');
+            const start = Math.max(2, currentPage - 1);
+            const end = Math.min(totalPages - 1, currentPage + 1);
+            for (let i = start; i <= end; i++) pages.push(i);
+            if (currentPage < totalPages - 2) pages.push('...');
+            pages.push(totalPages);
+        }
+        return pages;
+    };
+
+    const showingStart = totalLeads === 0 ? 0 : (currentPage - 1) * pageSize + 1;
+    const showingEnd = Math.min(currentPage * pageSize, totalLeads);
 
     if (user && !isSuperAdmin) {
         return (
@@ -251,7 +302,7 @@ export default function AssignLeadsPage() {
                 <div className="d-flex gap-2">
                     <button 
                         type="button" 
-                        onClick={() => { fetchLeadManagers(); fetchContacts(); }}
+                        onClick={() => { fetchLeadManagers(); fetchContacts(currentPage, searchTerm, filterAssignee, pageSize); }}
                         className="btn btn-outline-primary d-flex align-items-center gap-2 rounded-pill px-3 shadow-sm"
                     >
                         <i className="ri ri-refresh-line"></i>
@@ -363,7 +414,7 @@ export default function AssignLeadsPage() {
                                         </td>
                                     </tr>
                                 ) : (
-                                    managers.map((m) => (
+                                    paginatedManagers.map((m) => (
                                         <tr key={m.user_id}>
                                             <td className="ps-4">
                                                 <div className="d-flex align-items-center gap-3">
@@ -428,16 +479,46 @@ export default function AssignLeadsPage() {
                         </table>
                     </div>
                 </div>
+                {totalManagerPages > 1 && (
+                    <div className="card-footer bg-transparent border-top py-3 px-4 d-flex align-items-center justify-content-between flex-wrap gap-2">
+                        <span className="text-muted small">
+                            Page <strong>{managersPage}</strong> of <strong>{totalManagerPages}</strong> ({managers.length} admin staff)
+                        </span>
+                        <div className="d-flex align-items-center gap-2">
+                            <button
+                                type="button"
+                                className="btn btn-sm btn-outline-secondary rounded-pill px-3 d-inline-flex align-items-center gap-1 fw-semibold"
+                                disabled={managersPage <= 1}
+                                onClick={() => setManagersPage(prev => Math.max(1, prev - 1))}
+                            >
+                                <i className="ri ri-arrow-left-s-line"></i>
+                                <span>Previous</span>
+                            </button>
+                            <button
+                                type="button"
+                                className="btn btn-sm btn-primary rounded-pill px-3 d-inline-flex align-items-center gap-1 fw-semibold"
+                                disabled={managersPage >= totalManagerPages}
+                                onClick={() => setManagersPage(prev => Math.min(totalManagerPages, prev + 1))}
+                            >
+                                <span>Next</span>
+                                <i className="ri ri-arrow-right-s-line"></i>
+                            </button>
+                        </div>
+                    </div>
+                )}
             </div>
 
             {/* Section 2: Manage & Reassign Incoming Leads */}
-            <div className="card shadow-sm border-0 rounded-4 overflow-hidden">
-                <div className="card-header bg-transparent border-bottom py-3">
+            <div className="card shadow-sm border-0 rounded-4">
+                <div className="card-header bg-transparent border-bottom py-3 rounded-top-4">
                     <div className="row g-3 align-items-center justify-content-between">
                         <div className="col-md-5">
-                            <h5 className="mb-1 fw-bold text-heading">
-                                <i className="ri ri-exchange-line me-2 text-primary"></i>
-                                Lead Assignments &amp; Reassignment
+                            <h5 className="mb-1 fw-bold text-heading d-flex align-items-center gap-2 flex-wrap">
+                                <span>
+                                    <i className="ri ri-exchange-line me-2 text-primary"></i>
+                                    Lead Assignments &amp; Reassignment
+                                </span>
+                                <span className="badge bg-label-secondary rounded-pill px-2.5 py-0.5 small">{totalLeads} leads</span>
                             </h5>
                             <p className="text-muted small mb-0">View all incoming leads and reassign them to any staff member anytime.</p>
                         </div>
@@ -448,8 +529,10 @@ export default function AssignLeadsPage() {
                                     style={{ maxWidth: '200px' }}
                                     value={filterAssignee}
                                     onChange={(e) => {
-                                        setFilterAssignee(e.target.value);
-                                        setTimeout(fetchContacts, 50);
+                                        const nextAssignee = e.target.value;
+                                        setFilterAssignee(nextAssignee);
+                                        setCurrentPage(1);
+                                        fetchContacts(1, searchTerm, nextAssignee, pageSize);
                                     }}
                                 >
                                     <option value="">All Leads</option>
@@ -593,6 +676,88 @@ export default function AssignLeadsPage() {
                         </table>
                     </div>
                 </div>
+
+                {/* Sticky Bottom Table Pagination */}
+                {totalLeads > 0 && (
+                    <div
+                        className="card-footer border-top py-3 px-4 d-flex align-items-center justify-content-between flex-wrap gap-3 rounded-bottom-4"
+                        style={{
+                            position: 'sticky',
+                            bottom: 0,
+                            zIndex: 20,
+                            backgroundColor: 'var(--bs-card-bg, #ffffff)',
+                            boxShadow: '0 -4px 16px rgba(15, 23, 42, 0.08)'
+                        }}
+                    >
+                        <div className="d-flex align-items-center gap-3 flex-wrap">
+                            <span className="text-muted small fw-medium">
+                                Showing <strong>{showingStart}–{showingEnd}</strong> of <strong>{totalLeads}</strong> leads
+                                {' '}· Page <strong>{currentPage}</strong> of <strong>{totalPages}</strong>
+                            </span>
+                            <div className="d-inline-flex align-items-center gap-1.5">
+                                <label htmlFor="assignLeadsPageSize" className="text-muted small mb-0">Rows:</label>
+                                <select
+                                    id="assignLeadsPageSize"
+                                    className="form-select form-select-sm rounded-pill"
+                                    style={{ width: 'auto', minWidth: '72px' }}
+                                    value={pageSize}
+                                    disabled={contactsLoading}
+                                    onChange={(e) => handlePageSizeChange(Number(e.target.value))}
+                                >
+                                    <option value={10}>10</option>
+                                    <option value={20}>20</option>
+                                    <option value={25}>25</option>
+                                    <option value={50}>50</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div className="d-flex align-items-center gap-1.5 flex-wrap">
+                            <button
+                                type="button"
+                                className="btn btn-sm btn-outline-secondary rounded-pill px-3 d-inline-flex align-items-center gap-1 fw-semibold"
+                                disabled={currentPage <= 1 || contactsLoading}
+                                onClick={() => handlePageChange(currentPage - 1)}
+                            >
+                                <i className="ri ri-arrow-left-s-line"></i>
+                                <span>Previous</span>
+                            </button>
+
+                            <div className="d-none d-sm-inline-flex align-items-center gap-1">
+                                {getPageNumbers().map((pageItem, idx) =>
+                                    pageItem === '...' ? (
+                                        <span key={`ellipsis-${idx}`} className="px-2 text-muted small">
+                                            …
+                                        </span>
+                                    ) : (
+                                        <button
+                                            key={pageItem}
+                                            type="button"
+                                            className={`btn btn-sm rounded-circle p-0 fw-semibold d-inline-flex align-items-center justify-content-center ${
+                                                pageItem === currentPage ? 'btn-primary text-white shadow-xs' : 'btn-outline-secondary'
+                                            }`}
+                                            style={{ width: '32px', height: '32px' }}
+                                            disabled={contactsLoading}
+                                            onClick={() => handlePageChange(pageItem)}
+                                        >
+                                            {pageItem}
+                                        </button>
+                                    )
+                                )}
+                            </div>
+
+                            <button
+                                type="button"
+                                className="btn btn-sm btn-primary rounded-pill px-3 d-inline-flex align-items-center gap-1 fw-semibold"
+                                disabled={currentPage >= totalPages || contactsLoading}
+                                onClick={() => handlePageChange(currentPage + 1)}
+                            >
+                                <span>Next</span>
+                                <i className="ri ri-arrow-right-s-line"></i>
+                            </button>
+                        </div>
+                    </div>
+                )}
             </div>
 
             {/* Delete Lead Confirmation Modal */}

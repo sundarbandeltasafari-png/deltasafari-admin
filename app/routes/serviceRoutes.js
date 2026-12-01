@@ -7,7 +7,18 @@ export const createCategoryUrl = `${SERVER_URL}admin/service/createCategory`;
 export const getParticularCategoryUrl = `${SERVER_URL}admin/service/getParticularCategory`;
 export const setCategoryUrl = `${SERVER_URL}admin/service/setCategory`;
 
-// Post Routes
+// DeltaSafari Blog Routes (platform = 'deltasafari')
+export const getDeltaSafariBlogsUrl = `${SERVER_URL}admin/blogs`;
+export const getDeltaSafariBlogCategoriesUrl = `${SERVER_URL}admin/blogs/categories`;
+export const getDeltaSafariBlogMediaUrl = `${SERVER_URL}admin/blogs/media`;
+export const uploadDeltaSafariBlogImageUrl = `${SERVER_URL}admin/blogs/upload-image`;
+export const getDeltaSafariBlogDetailUrl = (id) => `${SERVER_URL}admin/blogs/${id}`;
+export const createDeltaSafariBlogUrl = `${SERVER_URL}admin/blogs`;
+export const updateDeltaSafariBlogUrl = (id) => `${SERVER_URL}admin/blogs/${id}`;
+export const toggleDeltaSafariBlogStatusUrl = (id) => `${SERVER_URL}admin/blogs/${id}/status`;
+export const deleteDeltaSafariBlogUrl = (id) => `${SERVER_URL}admin/blogs/${id}`;
+
+// Post Routes (Legacy)
 export const getAllNewsUrl = `${SERVER_URL}admin/service/getPosts`;
 export const getParticularNewsUrl = `${SERVER_URL}admin/service/getParticularPost`;
 export const deleteNewsUrl = `${SERVER_URL}admin/service/deletePost`;

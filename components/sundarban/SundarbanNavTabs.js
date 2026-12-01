@@ -8,6 +8,7 @@ export default function SundarbanNavTabs() {
     const pathname = usePathname();
 
     const tabs = [
+        { name: 'Blogs', href: '/sundarban/blogs', icon: 'ri-article-line' },
         { name: 'Safari Guide', href: '/sundarban/guide', icon: 'ri-compass-3-line' },
         { name: 'Gallery', href: '/sundarban/gallery', icon: 'ri-gallery-line' },
         { name: 'About Us', href: '/sundarban/about', icon: 'ri-information-line' },

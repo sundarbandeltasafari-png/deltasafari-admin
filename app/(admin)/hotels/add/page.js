@@ -820,7 +820,7 @@ export default function AddHotelPage() {
                                     ref={mainImageRef}
                                     accept="image/*"
                                     hidden
-                                    onChange={(e) => handleMainImageChange(e.target.files[0])}
+                                    onChange={(e) => { handleMainImageChange(e.target.files[0]); e.target.value = ''; }}
                                 />
                             </div>
                         </div>
@@ -847,7 +847,7 @@ export default function AddHotelPage() {
                                     accept="image/*"
                                     multiple
                                     hidden
-                                    onChange={(e) => handleGalleryImagesChange(e.target.files)}
+                                    onChange={(e) => { handleGalleryImagesChange(e.target.files); e.target.value = ''; }}
                                 />
 
                                 {galleryPreviews.length === 0 ? (

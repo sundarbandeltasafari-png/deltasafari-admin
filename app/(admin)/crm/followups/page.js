@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useSelector } from 'react-redux';
@@ -55,6 +55,71 @@ export default function LeadFollowupsPage() {
     const [currentPage, setCurrentPage] = useState(1);
     const [totalPages, setTotalPages] = useState(1);
     const [totalItems, setTotalItems] = useState(0);
+
+    // Sticky Bottom Horizontal Scrollbar Sync
+    const tableScrollRef = useRef(null);
+    const stickyScrollRef = useRef(null);
+    const isSyncingScrollRef = useRef(false);
+    const [tableScrollWidth, setTableScrollWidth] = useState(0);
+    const [hasHorizontalOverflow, setHasHorizontalOverflow] = useState(false);
+
+    const updateHorizontalScrollMetrics = useCallback(() => {
+        const tbl = tableScrollRef.current;
+        if (!tbl) return;
+        const nextScrollWidth = tbl.scrollWidth || 0;
+        const nextClientWidth = tbl.clientWidth || 0;
+        setTableScrollWidth(nextScrollWidth);
+        setHasHorizontalOverflow(nextScrollWidth > nextClientWidth + 1);
+    }, []);
+
+    useEffect(() => {
+        updateHorizontalScrollMetrics();
+        const tbl = tableScrollRef.current;
+        if (!tbl) return;
+
+        let ro;
+        if (typeof ResizeObserver !== 'undefined') {
+            ro = new ResizeObserver(() => updateHorizontalScrollMetrics());
+            ro.observe(tbl);
+            const innerTable = tbl.querySelector('table');
+            if (innerTable) ro.observe(innerTable);
+        }
+        window.addEventListener('resize', updateHorizontalScrollMetrics);
+        return () => {
+            if (ro) ro.disconnect();
+            window.removeEventListener('resize', updateHorizontalScrollMetrics);
+        };
+    }, [followups, loading, activeTab, currentPage, updateHorizontalScrollMetrics]);
+
+    useEffect(() => {
+        if (hasHorizontalOverflow && tableScrollRef.current && stickyScrollRef.current) {
+            stickyScrollRef.current.scrollLeft = tableScrollRef.current.scrollLeft;
+        }
+    }, [hasHorizontalOverflow, tableScrollWidth]);
+
+    const handleTableHorizontalScroll = useCallback(() => {
+        if (isSyncingScrollRef.current) return;
+        const tbl = tableScrollRef.current;
+        const bar = stickyScrollRef.current;
+        if (!tbl || !bar) return;
+        isSyncingScrollRef.current = true;
+        bar.scrollLeft = tbl.scrollLeft;
+        requestAnimationFrame(() => {
+            isSyncingScrollRef.current = false;
+        });
+    }, []);
+
+    const handleStickyHorizontalScroll = useCallback(() => {
+        if (isSyncingScrollRef.current) return;
+        const tbl = tableScrollRef.current;
+        const bar = stickyScrollRef.current;
+        if (!tbl || !bar) return;
+        isSyncingScrollRef.current = true;
+        tbl.scrollLeft = bar.scrollLeft;
+        requestAnimationFrame(() => {
+            isSyncingScrollRef.current = false;
+        });
+    }, []);
 
     // Modals State
     const [editModalOpen, setEditModalOpen] = useState(false);
@@ -1602,7 +1667,12 @@ export default function LeadFollowupsPage() {
                     </div>
                 </div>
 
-                <div className="table-responsive" style={{ minHeight: '380px' }}>
+                <div
+                    ref={tableScrollRef}
+                    onScroll={handleTableHorizontalScroll}
+                    className={`table-responsive${hasHorizontalOverflow ? ' ds-table-hide-native-hscroll' : ''}`}
+                    style={{ minHeight: '380px' }}
+                >
                     {loading ? (
                         <div className="text-center py-5">
                             <div className="spinner-border text-primary" role="status"></div>
@@ -2282,50 +2352,80 @@ export default function LeadFollowupsPage() {
                     )}
                 </div>
 
-                {/* Sticky Bottom Pagination */}
-                {totalPages > 1 && (
+                {/* Sticky Bottom Horizontal Scrollbar & Pagination */}
+                {(hasHorizontalOverflow || totalPages > 1) && (
                     <div
-                        className="card-footer border-top py-3 px-4 d-flex align-items-center justify-content-between flex-wrap gap-2 rounded-bottom-4"
+                        className="card-footer border-top p-0 rounded-bottom-4"
                         style={{
                             position: 'sticky',
                             bottom: 0,
                             zIndex: 20,
                             backgroundColor: 'var(--bs-card-bg, #ffffff)',
-                            boxShadow: '0 -4px 16px rgba(15, 23, 42, 0.08)'
+                            boxShadow: '0 -4px 16px rgba(15, 23, 42, 0.12)'
                         }}
                     >
-                        <span className="text-muted small fw-medium">
-                            Page <strong>{currentPage}</strong> of <strong>{totalPages}</strong> ({totalItems} total leads)
-                        </span>
-                        <div className="d-flex align-items-center gap-2">
-                            <button
-                                type="button"
-                                className="btn btn-sm btn-outline-secondary rounded-pill px-3 d-inline-flex align-items-center gap-1 fw-semibold"
-                                disabled={currentPage <= 1 || loading}
-                                onClick={() => {
-                                    const prev = currentPage - 1;
-                                    setCurrentPage(prev);
-                                    fetchFollowups(prev, activeTab);
+                        {hasHorizontalOverflow && (
+                            <div
+                                style={{
+                                    backgroundColor: '#eef5ff',
+                                    borderTop: '2px solid #93c5fd',
+                                    borderBottom: totalPages > 1 ? '1px solid #bfdbfe' : 'none',
+                                    padding: '4px 0'
                                 }}
                             >
-                                <i className="ri ri-arrow-left-s-line"></i>
-                                <span>Previous</span>
-                            </button>
-                            <button
-                                type="button"
-                                className="btn btn-sm btn-primary rounded-pill px-3 d-inline-flex align-items-center gap-1 fw-semibold"
-                                style={{ backgroundColor: '#0066cc', borderColor: '#0066cc' }}
-                                disabled={currentPage >= totalPages || loading}
-                                onClick={() => {
-                                    const next = currentPage + 1;
-                                    setCurrentPage(next);
-                                    fetchFollowups(next, activeTab);
-                                }}
-                            >
-                                <span>Next</span>
-                                <i className="ri ri-arrow-right-s-line"></i>
-                            </button>
-                        </div>
+                                <div
+                                    ref={stickyScrollRef}
+                                    onScroll={handleStickyHorizontalScroll}
+                                    className="ds-sticky-hscroll"
+                                    aria-label="Horizontal table scroll"
+                                    style={{
+                                        overflowX: 'auto',
+                                        overflowY: 'hidden',
+                                        width: '100%',
+                                        height: '18px'
+                                    }}
+                                >
+                                    <div style={{ width: `${tableScrollWidth}px`, height: '1px' }} />
+                                </div>
+                            </div>
+                        )}
+
+                        {totalPages > 1 && (
+                            <div className="py-3 px-4 d-flex align-items-center justify-content-between flex-wrap gap-2">
+                                <span className="text-muted small fw-medium">
+                                    Page <strong>{currentPage}</strong> of <strong>{totalPages}</strong> ({totalItems} total leads)
+                                </span>
+                                <div className="d-flex align-items-center gap-2">
+                                    <button
+                                        type="button"
+                                        className="btn btn-sm btn-outline-secondary rounded-pill px-3 d-inline-flex align-items-center gap-1 fw-semibold"
+                                        disabled={currentPage <= 1 || loading}
+                                        onClick={() => {
+                                            const prev = currentPage - 1;
+                                            setCurrentPage(prev);
+                                            fetchFollowups(prev, activeTab);
+                                        }}
+                                    >
+                                        <i className="ri ri-arrow-left-s-line"></i>
+                                        <span>Previous</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className="btn btn-sm btn-primary rounded-pill px-3 d-inline-flex align-items-center gap-1 fw-semibold"
+                                        style={{ backgroundColor: '#0066cc', borderColor: '#0066cc' }}
+                                        disabled={currentPage >= totalPages || loading}
+                                        onClick={() => {
+                                            const next = currentPage + 1;
+                                            setCurrentPage(next);
+                                            fetchFollowups(next, activeTab);
+                                        }}
+                                    >
+                                        <span>Next</span>
+                                        <i className="ri ri-arrow-right-s-line"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        )}
                     </div>
                 )}
             </div>

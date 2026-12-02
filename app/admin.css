@@ -903,6 +903,52 @@ input[type="time"] {
     cursor: pointer !important;
 }
 
+/* Follow-ups table: hide duplicate native horizontal scrollbar & highlight sticky horizontal scrollbar */
+.table-responsive.ds-table-hide-native-hscroll,
+.ds-table-hide-native-hscroll {
+    scrollbar-width: none !important;
+    scrollbar-color: transparent transparent !important;
+    -ms-overflow-style: none !important;
+}
+
+.table-responsive.ds-table-hide-native-hscroll::-webkit-scrollbar,
+.ds-table-hide-native-hscroll::-webkit-scrollbar {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+}
+
+.ds-sticky-hscroll {
+    scrollbar-width: auto !important;
+    scrollbar-color: #0066cc #dbeafe !important;
+}
+
+.ds-sticky-hscroll::-webkit-scrollbar {
+    height: 14px !important;
+}
+
+.ds-sticky-hscroll::-webkit-scrollbar-track {
+    background: #dbeafe !important;
+    border-radius: 999px !important;
+    border: 1px solid #bfdbfe !important;
+}
+
+.ds-sticky-hscroll::-webkit-scrollbar-thumb {
+    background: linear-gradient(90deg, #0066cc 0%, #2563eb 100%) !important;
+    border-radius: 999px !important;
+    border: 2px solid #dbeafe !important;
+    cursor: grab !important;
+}
+
+.ds-sticky-hscroll::-webkit-scrollbar-thumb:hover {
+    background: linear-gradient(90deg, #004da3 0%, #1d4ed8 100%) !important;
+}
+
+.ds-sticky-hscroll::-webkit-scrollbar-thumb:active {
+    background: #003d82 !important;
+    cursor: grabbing !important;
+}
+
 input[type="date"]::-webkit-calendar-picker-indicator,
 input[type="datetime-local"]::-webkit-calendar-picker-indicator,
 input[type="month"]::-webkit-calendar-picker-indicator,

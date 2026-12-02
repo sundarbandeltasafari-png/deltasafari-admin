@@ -1,12 +1,14 @@
 import React from 'react';
 import { Editor } from '@tinymce/tinymce-react';
+import { safeDecodeText } from '@/libs/decodeHelper';
 
 export default function EditorTinyMCE({ handleEditorChange, value, onImageUpload = null }) {
+  const safeValue = safeDecodeText(value);
   return (
     <Editor
       apiKey={'c5nqkc7jadyaytjmb828w1snv8btq5hu8y7t94hrzz4eleye'}
       onEditorChange={handleEditorChange}
-      value={value}
+      value={safeValue}
       init={{
         height: 500,
         menubar: false,

@@ -11,6 +11,7 @@ import TermsAndConditions from '@/components/package/TermsAndConditions';
 import MetaComponent from '@/components/seocomponent/MetaComponent';
 import { axiosGet, axiosPost } from '@/libs/axiosHelper';
 import { scrollToView, showMessage } from '@/libs/commonHelper';
+import { safeDecodeText, safeParseStringArray } from '@/libs/decodeHelper';
 import { urlEncode } from '@/libs/urlHelper';
 import { useParams, useRouter, redirect } from 'next/navigation';
 import Link from 'next/link';
@@ -185,12 +186,14 @@ function page() {
       if (response && response.status) {
         const pkg = response?.package
         setFormData({
-          name: pkg?.title,
-          description: pkg?.description,
+          name: safeDecodeText(pkg?.title),
+          description: safeDecodeText(pkg?.description),
           sort_order: pkg?.sort_order,
-          meta_title: pkg?.meta_title,
-          meta_description: pkg?.meta_description,
-          tags: pkg?.tags && pkg?.tags.split(','),
+          meta_title: safeDecodeText(pkg?.meta_title),
+          meta_description: safeDecodeText(pkg?.meta_description),
+          tags: Array.isArray(pkg?.tags)
+            ? pkg.tags.map((t) => safeDecodeText(t)).filter(Boolean)
+            : (pkg?.tags ? safeDecodeText(pkg.tags).split(',').map((t) => t.trim()).filter(Boolean) : []),
           to_destination: pkg?.to_destination,
           from_destination: pkg?.from_destination,
           city: pkg?.city || '',
@@ -206,30 +209,29 @@ function page() {
           platform: pkg?.platform || 'both',
           package_id: packageId
         })
-        setInclusions(JSON.parse(pkg?.inclusions || '[]'));
-        setExclusions(JSON.parse(pkg?.exclusions || '[]'));
+        setInclusions(safeParseStringArray(pkg?.inclusions).filter(Boolean));
+        setExclusions(safeParseStringArray(pkg?.exclusions).filter(Boolean));
         if (pkg?.hotel_ids && Array.isArray(pkg.hotel_ids)) {
           setSelectedHotelIds(pkg.hotel_ids.map(Number));
         } else if (pkg?.reference_hotels && Array.isArray(pkg.reference_hotels)) {
           setSelectedHotelIds(pkg.reference_hotels.map(h => Number(h.id)));
         }
-        setDays(
-          response?.package?.itineraries?.map((day) => {
-            return {
-              ...day,
-              details: Buffer.from(day?.details).toString('utf8'),
-              roadmap: JSON.parse(day.roadmap || '[]')
-            }
-          }) || []
-        )
+        const parsedDays = (response?.package?.itineraries || [])
+          .map((day, idx) => ({
+            ...day,
+            dayNumber: Number(day?.dayNumber || day?.day_number) || (idx + 1),
+            title: safeDecodeText(day?.title),
+            details: safeDecodeText(day?.details),
+            roadmap: safeParseStringArray(day?.roadmap)
+          }))
+          .sort((a, b) => a.dayNumber - b.dayNumber);
+        setDays(parsedDays);
         setPolicies(
-          response?.package?.policies?.map((policy) => {
-            return {
-              id: policy?.id,
-              title: policy?.title,
-              bullets: JSON.parse(policy.bullets || '[]')
-            }
-          }) || []
+          (response?.package?.policies || []).map((policy, idx) => ({
+            id: policy?.id || (idx + 1),
+            title: safeDecodeText(policy?.title),
+            bullets: safeParseStringArray(policy?.bullets)
+          }))
         )
         setAssets(pkg?.assets || [])
       }

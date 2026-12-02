@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { useSelector } from 'react-redux';
 import { axiosGet, axiosPost } from '@/libs/axiosHelper';
 import { showMessage } from '@/libs/commonHelper';
+import { safeDecodeText, safeParseStringArray } from '@/libs/decodeHelper';
 import { 
   getDefaultPoliciesUrl, 
   saveDefaultPoliciesUrl, 
@@ -174,23 +175,11 @@ export default function TermsAndConditions({ policies = [], setPolicies }) {
         }
 
         if (Array.isArray(pkgPolicies) && pkgPolicies.length > 0) {
-          const parsed = pkgPolicies.map((p, idx) => {
-            let bullets = [];
-            if (Array.isArray(p.bullets)) {
-              bullets = p.bullets;
-            } else if (typeof p.bullets === 'string') {
-              try {
-                bullets = JSON.parse(p.bullets);
-              } catch (e) {
-                bullets = [p.bullets];
-              }
-            }
-            return {
-              id: Date.now() + idx,
-              title: p.title || '',
-              bullets: Array.isArray(bullets) ? bullets : []
-            };
-          });
+          const parsed = pkgPolicies.map((p, idx) => ({
+            id: Date.now() + idx,
+            title: safeDecodeText(p.title),
+            bullets: safeParseStringArray(p.bullets)
+          }));
 
           setPolicies(parsed);
           showMessage(`Successfully copied ${parsed.length} Terms & Conditions section(s) from "${res.package.title}"!`, 'success');
@@ -416,7 +405,7 @@ export default function TermsAndConditions({ policies = [], setPolicies }) {
                       type="text"
                       className="form-control form-control-sm fw-bold border-0 bg-transparent p-0 text-dark shadow-none"
                       style={{ fontSize: '0.95rem' }}
-                      value={section.title}
+                      value={safeDecodeText(section.title)}
                       onChange={(e) => handleTitleChange(section.id, e.target.value)}
                       placeholder="e.g. Booking & Payment Policy, Cancellation Rules, Child Guidelines..."
                     />
@@ -437,14 +426,14 @@ export default function TermsAndConditions({ policies = [], setPolicies }) {
                 {/* Editable Bullet Points */}
                 <div className="card-body bg-white p-3">
                   <div className="d-flex flex-column gap-2">
-                    {section.bullets.map((bullet, idx) => (
+                    {(Array.isArray(section.bullets) ? section.bullets : []).map((bullet, idx) => (
                       <div key={idx} className="d-flex align-items-center gap-2">
                         <span className="text-primary fw-bold ps-1">•</span>
                         <input
                           type="text"
                           className="form-control form-control-sm border rounded px-2.5 py-1.5 text-dark shadow-none"
                           style={{ backgroundColor: '#fafafa' }}
-                          value={bullet}
+                          value={safeDecodeText(bullet)}
                           placeholder="Type specific policy or term condition here..."
                           onChange={(e) => handleBulletChange(section.id, idx, e.target.value)}
                         />
@@ -471,7 +460,7 @@ export default function TermsAndConditions({ policies = [], setPolicies }) {
                       <i className="bi bi-plus me-1"></i>Add Bullet Point
                     </button>
                     <small className="text-muted" style={{ fontSize: '0.75rem' }}>
-                      {section.bullets.filter(b => b && b.trim()).length} point(s)
+                      {(Array.isArray(section.bullets) ? section.bullets : []).filter(b => safeDecodeText(b).trim()).length} point(s)
                     </small>
                   </div>
                 </div>

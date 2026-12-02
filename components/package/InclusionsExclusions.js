@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useState } from 'react';
+import { safeDecodeText } from '@/libs/decodeHelper';
 
-export default function InclusionsExclusions({ inclusions, setInclusions, exclusions, setExclusions }) {
+export default function InclusionsExclusions({ inclusions = [], setInclusions, exclusions = [], setExclusions }) {
   const [newInclusion, setNewInclusion] = useState('');
   const [newExclusion, setNewExclusion] = useState('');
 
@@ -53,7 +54,7 @@ export default function InclusionsExclusions({ inclusions, setInclusions, exclus
                     {inclusions.map((item, idx) => (
                       <li key={idx} className="list-group-item d-flex justify-content-between align-items-start border-0 px-0 py-2">
                         <span className="text-dark small">
-                          <span className="text-success fw-bold me-2">✓</span> {item}
+                          <span className="text-success fw-bold me-2">✓</span> {safeDecodeText(item)}
                         </span>
                         <button type="button"
                           onClick={() => handleRemoveInclusion(idx)}
@@ -105,7 +106,7 @@ export default function InclusionsExclusions({ inclusions, setInclusions, exclus
                     {exclusions.map((item, idx) => (
                       <li key={idx} className="list-group-item d-flex justify-content-between align-items-start border-0 px-0 py-2">
                         <span className="text-dark small">
-                          <span className="text-danger fw-bold me-2">✕</span> {item}
+                          <span className="text-danger fw-bold me-2">✕</span> {safeDecodeText(item)}
                         </span>
                         <button type="button"
                           onClick={() => handleRemoveExclusion(idx)}
